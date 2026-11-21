@@ -1,0 +1,56 @@
+# MVP — Minhas Finanças
+
+## Objetivo
+
+Responder rápido: **quanto vou pagar e quando?**
+
+O maior risco é o atrito de entrada. Lançar uma compra tem que levar 2–3 toques.
+
+## Dentro do MVP
+
+### Cartões
+- Cadastro: nome, limite, dia de fechamento, dia de vencimento, cor
+- Listagem com limite e datas
+
+### Faturas
+- Criadas automaticamente quando necessário (fatura aberta ou fatura futura de parcela)
+- Fechamento automático pela data (status derivado)
+- Pagamento manual: botão "Marcar como paga" (e desfazer)
+- Datas de fechamento/vencimento editáveis por fatura (bancos mudam em feriados)
+- Detalhe da fatura: total, status, datas, lista de lançamentos
+
+### Lançamentos
+- Formulário, nesta ordem: valor → descrição → categoria → parcelas → fatura
+- A fatura vem com a aberta do cartão pré-selecionada; o `<select>` permite escolher outra (fechada ou futura)
+- Data da compra: opcional, autopreenchida com hoje, escondida em "Mais opções"
+- Parcelamento: 1x a 24x
+- Editar e excluir lançamento (excluir uma compra parcelada exclui todas as parcelas)
+
+### Tela inicial
+- Seletor de cartão
+- Fatura aberta: total, fecha em, vence em
+- Limite disponível (limite − parcelas em faturas não pagas)
+- Próximas 3 faturas com o valor já comprometido
+- Últimos lançamentos
+- Botão "+" para novo lançamento
+
+### PWA
+- Instalável no celular
+- Funciona bem a 390px de largura
+
+## Fora do MVP
+
+- Open Finance / integração com bancos
+- Importação de fatura (CSV/OFX): candidata à v2
+- Pagamento parcial, juros, rotativo
+- Estornos e créditos na fatura
+- Orçamento por categoria e alertas
+- Gráficos por categoria
+- Multiusuário, compartilhamento, login
+- Conta corrente, investimentos, metas
+- Modo offline com sincronização
+
+## Telas de referência
+
+Claude Design: https://claude.ai/artifact/6RMiLL3KQ2fLn9HwS2vN7W
+(Início, Novo lançamento, Detalhe da fatura, Cartões)
