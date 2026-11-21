@@ -12,10 +12,10 @@ App web/mobile (PWA) pessoal para gerenciar faturas de cartão de crédito. Uso 
 
 ## Comandos
 
-<!-- Ajustar quando o projeto for criado -->
-- `pnpm dev`: servidor local
-- `pnpm test`: testes
-- `pnpm lint`: lint
+- `pnpm dev`: servidor local (http://localhost:3000)
+- `pnpm build` / `pnpm preview`: build de produção e preview local
+- `pnpm test`: testes (Vitest); `pnpm test:watch` para modo interativo
+- `pnpm lint`: lint (ESLint via `@nuxt/eslint`)
 - `pnpm db:generate` / `pnpm db:migrate`: migrations do Drizzle
 
 ## Regras de domínio (não quebrar)

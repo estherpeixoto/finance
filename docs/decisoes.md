@@ -14,3 +14,6 @@ Uma linha por decisão: o quê e por quê.
 | 2026-11-20 | Compra + parcelas como registros separados | Facilita editar, excluir e somar por fatura |
 | 2026-11-20 | SQLite + Drizzle | App pessoal, um usuário; simples de rodar e fazer backup |
 | 2026-11-20 | Sem login no MVP | Uso individual; proteção no nível de acesso/proxy |
+| 2026-11-21 | Nuxt 4 (linha 4.6.x) | Versão estável atual; Nuxt 3 chegou ao fim de vida em jul/2026 |
+| 2026-11-21 | Driver SQLite: `better-sqlite3` | Síncrono, padrão para Nitro/Node, zero config para app pessoal de um usuário |
+| 2026-11-21 | Conexão única via `useDb()` em `server/db/index.ts` | Um só ponto de acesso ao banco para as rotas `server/api/`; liga WAL + foreign keys |

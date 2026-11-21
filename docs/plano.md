@@ -3,11 +3,11 @@
 Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 
 ## Fase 1 — Setup
-- [ ] Projeto Nuxt + TypeScript
-- [ ] Drizzle + SQLite, scripts `db:generate` / `db:migrate`
-- [ ] Vitest configurado
-- [ ] Lint
-- [ ] Atualizar a seção "Comandos" do `CLAUDE.md`
+- [x] Projeto Nuxt + TypeScript
+- [x] Drizzle + SQLite, scripts `db:generate` / `db:migrate`
+- [x] Vitest configurado
+- [x] Lint
+- [x] Atualizar a seção "Comandos" do `CLAUDE.md`
 
 ## Fase 2 — Schema
 - [ ] Tabelas de `docs/modelo-dados.md`
