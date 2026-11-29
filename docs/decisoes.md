@@ -17,3 +17,7 @@ Uma linha por decisão: o quê e por quê.
 | 2026-11-21 | Nuxt 4 (linha 4.6.x) | Versão estável atual; Nuxt 3 chegou ao fim de vida em jul/2026 |
 | 2026-11-21 | Driver SQLite: `better-sqlite3` | Síncrono, padrão para Nitro/Node, zero config para app pessoal de um usuário |
 | 2026-11-21 | Conexão única via `useDb()` em `server/db/index.ts` | Um só ponto de acesso ao banco para as rotas `server/api/`; liga WAL + foreign keys |
+| 2026-11-29 | `categoria.nome` único | Viabiliza seed idempotente (`onConflictDoNothing`) |
+| 2026-11-29 | Utilitário de dinheiro em `app/utils/` | É conversão de UI; o servidor só troca centavos inteiros |
+| 2026-11-29 | `parseBRL` com matemática inteira (sem float) | Fiel à regra "dinheiro é inteiro em centavos"; evita erro de arredondamento |
+| 2026-11-29 | `tsx` para rodar o seed (`pnpm db:seed`) | Runner de TS fora do Nuxt, confiável; devDependency |

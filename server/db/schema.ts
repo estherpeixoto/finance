@@ -1,7 +1,83 @@
-// Schema do banco (Drizzle + SQLite).
+// Schema do banco (Drizzle + SQLite). Regras e campos em docs/modelo-dados.md.
 //
-// As tabelas de `docs/modelo-dados.md` — cartao, fatura, compra, parcela,
-// categoria — serão definidas aqui na Fase 2. Por enquanto o arquivo está
-// vazio de propósito: o plumbing do Drizzle (config, conexão e os scripts
-// `db:generate` / `db:migrate`) já funciona sem tabelas.
-export {}
+// Convenções do domínio:
+// - Dinheiro é inteiro em centavos (nunca float).
+// - Datas sem hora em text (YYYY-MM-DD), comparadas no fuso America/Sao_Paulo.
+// - criado_em é um timestamp informativo (default CURRENT_TIMESTAMP, em UTC).
+import { sql } from 'drizzle-orm'
+import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+
+export const categoria = sqliteTable('categoria', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  // nome é único para que o seed seja idempotente (onConflictDoNothing).
+  nome: text('nome').notNull().unique(),
+})
+
+export const cartao = sqliteTable('cartao', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  nome: text('nome').notNull(),
+  cor: text('cor').notNull(), // hex, usado na UI
+  limiteCentavos: integer('limite_centavos').notNull(),
+  diaFechamento: integer('dia_fechamento').notNull(), // 1–31 (validado na API)
+  diaVencimento: integer('dia_vencimento').notNull(), // 1–31 (validado na API)
+  criadoEm: text('criado_em')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+})
+
+export const fatura = sqliteTable(
+  'fatura',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    cartaoId: integer('cartao_id')
+      .notNull()
+      .references(() => cartao.id),
+    mesReferencia: text('mes_referencia').notNull(), // YYYY-MM = mês do vencimento
+    dataFechamento: text('data_fechamento').notNull(), // copiada do cartão; editável
+    dataVencimento: text('data_vencimento').notNull(), // copiada do cartão; editável
+    pagaEm: text('paga_em'), // nullable — única coisa marcada manualmente
+  },
+  (t) => [uniqueIndex('fatura_cartao_mes_unico').on(t.cartaoId, t.mesReferencia)],
+)
+
+export const compra = sqliteTable('compra', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  cartaoId: integer('cartao_id')
+    .notNull()
+    .references(() => cartao.id),
+  descricao: text('descricao').notNull(),
+  categoriaId: integer('categoria_id')
+    .notNull()
+    .references(() => categoria.id),
+  valorTotalCentavos: integer('valor_total_centavos').notNull(),
+  numParcelas: integer('num_parcelas').notNull(), // 1–24 (validado na API)
+  dataCompra: text('data_compra'), // nullable — informativa, autopreenchida com hoje
+  criadoEm: text('criado_em')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+})
+
+export const parcela = sqliteTable('parcela', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  compraId: integer('compra_id')
+    .notNull()
+    .references(() => compra.id, { onDelete: 'cascade' }),
+  // Sem cascade no fatura_id: excluir compra esvazia a fatura, que permanece.
+  faturaId: integer('fatura_id')
+    .notNull()
+    .references(() => fatura.id),
+  numero: integer('numero').notNull(), // 1..num_parcelas
+  valorCentavos: integer('valor_centavos').notNull(),
+})
+
+// Tipos inferidos para uso nas APIs (server/api/) das próximas fases.
+export type Categoria = typeof categoria.$inferSelect
+export type NovaCategoria = typeof categoria.$inferInsert
+export type Cartao = typeof cartao.$inferSelect
+export type NovoCartao = typeof cartao.$inferInsert
+export type Fatura = typeof fatura.$inferSelect
+export type NovaFatura = typeof fatura.$inferInsert
+export type Compra = typeof compra.$inferSelect
+export type NovaCompra = typeof compra.$inferInsert
+export type Parcela = typeof parcela.$inferSelect
+export type NovaParcela = typeof parcela.$inferInsert

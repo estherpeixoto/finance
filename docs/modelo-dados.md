@@ -56,7 +56,7 @@ O que de fato aparece em cada fatura.
 | campo | tipo | nota |
 |---|---|---|
 | id | integer pk | |
-| nome | text | seed: Alimentação, Transporte, Casa, Lazer, Saúde, Outros |
+| nome | text, único | seed: Alimentação, Transporte, Casa, Lazer, Saúde, Outros. Único viabiliza seed idempotente |
 
 ## Regras
 

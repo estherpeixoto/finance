@@ -10,9 +10,9 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Atualizar a seção "Comandos" do `CLAUDE.md`
 
 ## Fase 2 — Schema
-- [ ] Tabelas de `docs/modelo-dados.md`
-- [ ] Seed de categorias
-- [ ] Utilitário de dinheiro: `formatarBRL(centavos)` e `parseBRL(texto)` com testes
+- [x] Tabelas de `docs/modelo-dados.md`
+- [x] Seed de categorias
+- [x] Utilitário de dinheiro: `formatarBRL(centavos)` e `parseBRL(texto)` com testes
 
 ## Fase 3 — Regras de fatura (testes primeiro)
 - [ ] Funções puras de data: próxima ocorrência de um dia do mês, último dia do mês
