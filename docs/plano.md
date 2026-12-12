@@ -31,8 +31,8 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Tela Novo lançamento (foco no valor, fatura aberta pré-selecionada, data em "Mais opções")
 
 ## Fase 6 — Faturas
-- [ ] API: faturas por cartão, detalhe com parcelas, marcar/desmarcar paga, editar datas
-- [ ] Tela Detalhe da fatura (abas por mês)
+- [x] API: faturas por cartão, detalhe com parcelas, marcar/desmarcar paga, editar datas
+- [x] Tela Detalhe da fatura (abas por mês)
 
 ## Fase 7 — Tela inicial
 - [ ] Seletor de cartão (lembrar o último usado)

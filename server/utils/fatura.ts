@@ -3,7 +3,7 @@
 // `statusFatura` é pura. `faturaAberta` e `proximaFatura` leem/criam no banco e
 // recebem o `db` por parâmetro (injeção) para serem testáveis contra um SQLite
 // isolado — o chamador real passa `useDb()`.
-import { and, asc, eq, gte } from 'drizzle-orm'
+import { and, asc, eq, gte, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import * as schema from '../db/schema'
 import type { Cartao, Fatura } from '../db/schema'
@@ -109,4 +109,49 @@ export function proximaFatura(db: Db, fatura: Fatura): Fatura {
     dataFechamento,
     dataVencimento,
   })
+}
+
+/** Total da fatura: soma das parcelas (0 se vazia). */
+export function totalFatura(db: Db, faturaId: number): number {
+  const linha = db
+    .select({
+      total: sql<number>`coalesce(sum(${schema.parcela.valorCentavos}), 0)`,
+    })
+    .from(schema.parcela)
+    .where(eq(schema.parcela.faturaId, faturaId))
+    .get()
+  return linha?.total ?? 0
+}
+
+export interface LancamentoDaFatura {
+  parcelaId: number
+  compraId: number
+  descricao: string
+  categoria: string
+  numero: number
+  numParcelas: number
+  valorCentavos: number
+}
+
+/**
+ * Lançamentos de uma fatura: cada parcela em join com a compra e a categoria.
+ * Ordenados por compra e número da parcela.
+ */
+export function lancamentosDaFatura(db: Db, faturaId: number): LancamentoDaFatura[] {
+  return db
+    .select({
+      parcelaId: schema.parcela.id,
+      compraId: schema.compra.id,
+      descricao: schema.compra.descricao,
+      categoria: schema.categoria.nome,
+      numero: schema.parcela.numero,
+      numParcelas: schema.compra.numParcelas,
+      valorCentavos: schema.parcela.valorCentavos,
+    })
+    .from(schema.parcela)
+    .innerJoin(schema.compra, eq(schema.compra.id, schema.parcela.compraId))
+    .innerJoin(schema.categoria, eq(schema.categoria.id, schema.compra.categoriaId))
+    .where(eq(schema.parcela.faturaId, faturaId))
+    .orderBy(asc(schema.compra.id), asc(schema.parcela.numero))
+    .all()
 }

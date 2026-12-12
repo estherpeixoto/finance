@@ -32,3 +32,7 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-12 | Editar compra = apagar e recriar as parcelas (em transação) | Simples e consistente; a nova divisão sempre bate com valor/parcelas atuais |
 | 2026-12-12 | `<select>` de cartão na tela Novo lançamento (temporário) | O design pressupõe cartão escolhido na Home; o seletor global chega na Fase 7 |
 | 2026-12-12 | FAB "+" global no layout `default` → `/lancamentos/novo` | Porta de entrada para "lançar em 2–3 toques" enquanto a Home é stub |
+| 2026-12-12 | Tela Faturas única: `<select>` de cartão + abas por mês, detalhe inline (sem rota `/faturas/[id]`) | Casa com o artboard; o seletor é temporário até a Home (Fase 7) |
+| 2026-12-12 | Editar datas da fatura não altera `mes_referencia` | `mes_referencia` é a identidade (único cartão+mês); edição só ajusta fechamento/vencimento (feriados) |
+| 2026-12-12 | Pagamento grava `paga_em = hoje` (SP); desfazer grava `null` | Única ação manual; status segue derivado das datas/paga_em |
+| 2026-12-12 | Lista de faturas por cartão inclui `totalCentavos` | Evita uma chamada por fatura para montar abas/cards |

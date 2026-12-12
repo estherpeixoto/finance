@@ -2,7 +2,7 @@ import { asc, eq } from 'drizzle-orm'
 import { useDb } from '../../../db'
 import { cartao, fatura } from '../../../db/schema'
 import { hojeEmSaoPaulo } from '../../../utils/datas'
-import { faturaAberta, statusFatura } from '../../../utils/fatura'
+import { faturaAberta, statusFatura, totalFatura } from '../../../utils/fatura'
 
 // Faturas de um cartão, com status derivado. Garante que a fatura aberta exista.
 export default defineEventHandler((event) => {
@@ -27,5 +27,9 @@ export default defineEventHandler((event) => {
     .orderBy(asc(fatura.dataVencimento))
     .all()
 
-  return faturas.map(f => ({ ...f, status: statusFatura(f, hoje) }))
+  return faturas.map(f => ({
+    ...f,
+    status: statusFatura(f, hoje),
+    totalCentavos: totalFatura(db, f.id),
+  }))
 })
