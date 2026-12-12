@@ -2,6 +2,7 @@
   <div class="stub">
     <h1>Início</h1>
     <p>Em breve — a tela inicial chega na Fase 7.</p>
+    <NuxtLink to="/lancamentos/novo" class="botao-link">Novo lançamento</NuxtLink>
     <NuxtLink to="/cartoes" class="botao-link">Ir para Cartões</NuxtLink>
   </div>
 </template>

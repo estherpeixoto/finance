@@ -28,3 +28,7 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-12 | Validação de API escrita à mão (sem lib) | Poucos campos; função pura testável; sem dependência nova |
 | 2026-12-12 | Shell com nav inferior; Início/Faturas como stubs | Nav existe desde já; telas completas nas Fases 6 e 7 |
 | 2026-12-12 | `typescript` como devDependency direta, fixado em ~6.0.x | Autodetecção do @nuxt/eslint falhava sob pnpm (TS no Vue desligado); typescript-eslint ainda não suporta TS 7 |
+| 2026-12-12 | Compra ancorada numa fatura: a API recebe `faturaId` e deriva `cartao_id` dela | Fiel a "o lançamento pertence a uma fatura"; a data da compra não escolhe a fatura |
+| 2026-12-12 | Editar compra = apagar e recriar as parcelas (em transação) | Simples e consistente; a nova divisão sempre bate com valor/parcelas atuais |
+| 2026-12-12 | `<select>` de cartão na tela Novo lançamento (temporário) | O design pressupõe cartão escolhido na Home; o seletor global chega na Fase 7 |
+| 2026-12-12 | FAB "+" global no layout `default` → `/lancamentos/novo` | Porta de entrada para "lançar em 2–3 toques" enquanto a Home é stub |

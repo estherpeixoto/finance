@@ -4,6 +4,10 @@
       <slot />
     </main>
 
+    <NuxtLink to="/lancamentos/novo" class="fab" aria-label="Novo lançamento">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+    </NuxtLink>
+
     <nav class="nav">
       <NuxtLink to="/" class="aba">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
@@ -65,5 +69,27 @@
 .aba.router-link-exact-active {
   color: var(--acento);
   font-weight: 600;
+}
+
+.fab {
+  position: fixed;
+  bottom: calc(var(--altura-nav) + 16px);
+  right: calc(50% - (var(--largura-app) / 2) + 20px);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--acento);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: 0 6px 16px rgba(11, 107, 92, 0.35);
+}
+
+@media (max-width: 430px) {
+  .fab {
+    right: 20px;
+  }
 }
 </style>

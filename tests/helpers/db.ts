@@ -33,3 +33,8 @@ export function inserirCartao(
     .returning()
     .get()
 }
+
+/** Insere uma categoria e devolve a linha criada. */
+export function inserirCategoria(db: DbDeTeste, nome = 'Alimentação') {
+  return db.insert(schema.categoria).values({ nome }).returning().get()
+}

@@ -26,9 +26,9 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Tela Cartões (lista + formulário)
 
 ## Fase 5 — Lançamentos
-- [ ] `criarCompra` com divisão das parcelas (resto na parcela 1), em transação
-- [ ] API: criar, editar, excluir compra
-- [ ] Tela Novo lançamento (foco no valor, fatura aberta pré-selecionada, data em "Mais opções")
+- [x] `criarCompra` com divisão das parcelas (resto na parcela 1), em transação
+- [x] API: criar, editar, excluir compra
+- [x] Tela Novo lançamento (foco no valor, fatura aberta pré-selecionada, data em "Mais opções")
 
 ## Fase 6 — Faturas
 - [ ] API: faturas por cartão, detalhe com parcelas, marcar/desmarcar paga, editar datas
