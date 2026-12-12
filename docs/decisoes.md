@@ -21,3 +21,6 @@ Uma linha por decisão: o quê e por quê.
 | 2026-11-29 | Utilitário de dinheiro em `app/utils/` | É conversão de UI; o servidor só troca centavos inteiros |
 | 2026-11-29 | `parseBRL` com matemática inteira (sem float) | Fiel à regra "dinheiro é inteiro em centavos"; evita erro de arredondamento |
 | 2026-11-29 | `tsx` para rodar o seed (`pnpm db:seed`) | Runner de TS fora do Nuxt, confiável; devDependency |
+| 2026-12-12 | Regras de fatura em `server/utils/` | Lógica de servidor; status derivado na leitura, UI não importa |
+| 2026-12-12 | Datas como string `YYYY-MM-DD` + inteiros (sem `new Date` com parsing) | Evita bug de fuso; comparação lexicográfica = cronológica (America/Sao_Paulo) |
+| 2026-12-12 | `faturaAberta`/`proximaFatura` recebem `db` por parâmetro | Injeção de dependência: testável contra SQLite em memória |

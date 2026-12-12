@@ -1,0 +1,112 @@
+// Regras de fatura (docs/modelo-dados.md).
+//
+// `statusFatura` é pura. `faturaAberta` e `proximaFatura` leem/criam no banco e
+// recebem o `db` por parâmetro (injeção) para serem testáveis contra um SQLite
+// isolado — o chamador real passa `useDb()`.
+import { and, asc, eq, gte } from 'drizzle-orm'
+import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
+import * as schema from '../db/schema'
+import type { Cartao, Fatura } from '../db/schema'
+import { proximaOcorrenciaDoDia } from './datas'
+
+type Db = BetterSQLite3Database<typeof schema>
+
+export type StatusFatura = 'aberta' | 'fechada' | 'paga'
+
+/** Status derivado (nunca gravado). */
+export function statusFatura(
+  fatura: Pick<Fatura, 'pagaEm' | 'dataFechamento'>,
+  hoje: string,
+): StatusFatura {
+  if (fatura.pagaEm) return 'paga'
+  // Comparação lexicográfica de YYYY-MM-DD = cronológica.
+  if (fatura.dataFechamento >= hoje) return 'aberta'
+  return 'fechada'
+}
+
+/** Datas de uma fatura calculadas a partir do cartão e de uma referência. */
+function datasDaFatura(cartao: Pick<Cartao, 'diaFechamento' | 'diaVencimento'>, baseFechamento: string, inclusiveFechamento: boolean) {
+  const dataFechamento = proximaOcorrenciaDoDia(cartao.diaFechamento, baseFechamento, {
+    inclusive: inclusiveFechamento,
+  })
+  const dataVencimento = proximaOcorrenciaDoDia(cartao.diaVencimento, dataFechamento, {
+    inclusive: false,
+  })
+  return { dataFechamento, dataVencimento, mesReferencia: dataVencimento.slice(0, 7) }
+}
+
+/** Insere a fatura; se já existir (índice único cartão+mês), devolve a existente. */
+function criarOuObterFatura(
+  db: Db,
+  valores: typeof schema.fatura.$inferInsert,
+): Fatura {
+  const inserida = db
+    .insert(schema.fatura)
+    .values(valores)
+    .onConflictDoNothing()
+    .returning()
+    .get()
+  if (inserida) return inserida
+
+  return db
+    .select()
+    .from(schema.fatura)
+    .where(
+      and(
+        eq(schema.fatura.cartaoId, valores.cartaoId),
+        eq(schema.fatura.mesReferencia, valores.mesReferencia),
+      ),
+    )
+    .get()!
+}
+
+/**
+ * Fatura aberta do cartão: a de menor `data_fechamento >= hoje`.
+ * Se não existir, cria a partir das datas do cartão.
+ */
+export function faturaAberta(db: Db, cartaoId: number, hoje: string): Fatura {
+  const existente = db
+    .select()
+    .from(schema.fatura)
+    .where(and(eq(schema.fatura.cartaoId, cartaoId), gte(schema.fatura.dataFechamento, hoje)))
+    .orderBy(asc(schema.fatura.dataFechamento))
+    .limit(1)
+    .get()
+  if (existente) return existente
+
+  const cartao = db
+    .select()
+    .from(schema.cartao)
+    .where(eq(schema.cartao.id, cartaoId))
+    .get()
+  if (!cartao) throw new Error(`Cartão ${cartaoId} não encontrado`)
+
+  const { dataFechamento, dataVencimento, mesReferencia } = datasDaFatura(cartao, hoje, true)
+  return criarOuObterFatura(db, { cartaoId, mesReferencia, dataFechamento, dataVencimento })
+}
+
+/**
+ * A fatura do mesmo cartão com o `mes_referencia` seguinte; cria se não existir.
+ * As datas vêm da próxima ocorrência dos dias do cartão **depois** das datas atuais.
+ */
+export function proximaFatura(db: Db, fatura: Fatura): Fatura {
+  const cartao = db
+    .select()
+    .from(schema.cartao)
+    .where(eq(schema.cartao.id, fatura.cartaoId))
+    .get()
+  if (!cartao) throw new Error(`Cartão ${fatura.cartaoId} não encontrado`)
+
+  // Próximo fechamento: próxima ocorrência do dia, estritamente após o fechamento atual.
+  const { dataFechamento, dataVencimento, mesReferencia } = datasDaFatura(
+    cartao,
+    fatura.dataFechamento,
+    false,
+  )
+  return criarOuObterFatura(db, {
+    cartaoId: fatura.cartaoId,
+    mesReferencia,
+    dataFechamento,
+    dataVencimento,
+  })
+}

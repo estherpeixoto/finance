@@ -15,11 +15,11 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Utilitário de dinheiro: `formatarBRL(centavos)` e `parseBRL(texto)` com testes
 
 ## Fase 3 — Regras de fatura (testes primeiro)
-- [ ] Funções puras de data: próxima ocorrência de um dia do mês, último dia do mês
-- [ ] `statusFatura(fatura, hoje)`
-- [ ] `faturaAberta(cartaoId, hoje)`
-- [ ] `proximaFatura(fatura)`
-- [ ] Casos de teste: hoje = dia do fechamento, virada de ano, dia 31, fevereiro
+- [x] Funções puras de data: próxima ocorrência de um dia do mês, último dia do mês
+- [x] `statusFatura(fatura, hoje)`
+- [x] `faturaAberta(cartaoId, hoje)`
+- [x] `proximaFatura(fatura)`
+- [x] Casos de teste: hoje = dia do fechamento, virada de ano, dia 31, fevereiro
 
 ## Fase 4 — Cartões
 - [ ] API: listar, criar, editar
