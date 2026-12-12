@@ -22,8 +22,8 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Casos de teste: hoje = dia do fechamento, virada de ano, dia 31, fevereiro
 
 ## Fase 4 — Cartões
-- [ ] API: listar, criar, editar
-- [ ] Tela Cartões (lista + formulário)
+- [x] API: listar, criar, editar
+- [x] Tela Cartões (lista + formulário)
 
 ## Fase 5 — Lançamentos
 - [ ] `criarCompra` com divisão das parcelas (resto na parcela 1), em transação

@@ -24,3 +24,7 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-12 | Regras de fatura em `server/utils/` | Lógica de servidor; status derivado na leitura, UI não importa |
 | 2026-12-12 | Datas como string `YYYY-MM-DD` + inteiros (sem `new Date` com parsing) | Evita bug de fuso; comparação lexicográfica = cronológica (America/Sao_Paulo) |
 | 2026-12-12 | `faturaAberta`/`proximaFatura` recebem `db` por parâmetro | Injeção de dependência: testável contra SQLite em memória |
+| 2026-12-12 | UI em CSS puro + tokens (sem framework) | Design cabe em CSS; evita dependência e peso extra no MVP |
+| 2026-12-12 | Validação de API escrita à mão (sem lib) | Poucos campos; função pura testável; sem dependência nova |
+| 2026-12-12 | Shell com nav inferior; Início/Faturas como stubs | Nav existe desde já; telas completas nas Fases 6 e 7 |
+| 2026-12-12 | `typescript` como devDependency direta, fixado em ~6.0.x | Autodetecção do @nuxt/eslint falhava sob pnpm (TS no Vue desligado); typescript-eslint ainda não suporta TS 7 |

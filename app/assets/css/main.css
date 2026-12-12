@@ -1,0 +1,95 @@
+/* Tokens e base do app. Extraídos das telas de referência (Claude Design). */
+:root {
+  --cor-fundo: #f5f6f8;
+  --cor-texto: #14181f;
+  --cor-texto-suave: #5b6472;
+  --cor-card: #ffffff;
+  --cor-borda: #e6e9ee;
+  --cor-borda-input: #dde1e7;
+  --acento: #0b6b5c;
+  --acento-escuro: #08493f;
+
+  --raio-card: 16px;
+  --raio-form: 20px;
+  --raio-input: 12px;
+  --raio-botao: 14px;
+
+  --largura-app: 390px;
+  --altura-nav: 76px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #e9ebef;
+  color: var(--cor-texto);
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--acento);
+}
+a:hover {
+  color: var(--acento-escuro);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Controles base reaproveitados pelas telas */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.campo label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+}
+.input {
+  height: 48px;
+  padding: 0 14px;
+  border-radius: var(--raio-input);
+  border: 1px solid var(--cor-borda-input);
+  font: inherit;
+  font-size: 15px;
+  color: var(--cor-texto);
+  background: #fff;
+  width: 100%;
+}
+.input:focus {
+  outline: 2px solid var(--acento);
+  outline-offset: -1px;
+  border-color: var(--acento);
+}
+.botao {
+  height: 50px;
+  border-radius: var(--raio-botao);
+  border: none;
+  background: var(--acento);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+}
+.botao:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.botao-secundario {
+  background: transparent;
+  color: var(--cor-texto-suave);
+  border: 1px solid var(--cor-borda-input);
+}
