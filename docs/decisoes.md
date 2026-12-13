@@ -54,3 +54,4 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-13 | Renomear usa endpoint próprio (`PUT /api/compras/:id/nome`), não `editarCompra` | `editarCompra` recria parcelas; o nome fantasia só altera `descricao` |
 | 2026-12-13 | Um parser por banco em `server/utils/importadores/` | Extensível: novo banco = novo arquivo + entrada no registro |
 | 2026-12-13 | Fatura-alvo pelo vencimento do extrato, não pela data das linhas | Pré-preenchido do nome do arquivo (`..._YYYY-MM-DD.csv`); find-or-create da fatura daquele mês |
+| 2026-12-13 | Em dev, `useDb()` aplica migrations pendentes na 1ª conexão (`import.meta.dev`); produção segue explícita | Evita 500 "no such column" após `git pull` sem `db:migrate`; `import.meta.dev` vira `false` no build, então não roda em runtime de produção |
