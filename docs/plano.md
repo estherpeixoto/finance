@@ -35,9 +35,9 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Tela Detalhe da fatura (abas por mês)
 
 ## Fase 7 — Tela inicial
-- [ ] Seletor de cartão (lembrar o último usado)
-- [ ] Card da fatura aberta, limite disponível, próximas 3 faturas, últimos lançamentos
-- [ ] Botão "+"
+- [x] Seletor de cartão (lembrar o último usado)
+- [x] Card da fatura aberta, limite disponível, próximas 3 faturas, últimos lançamentos
+- [x] Botão "+"
 
 ## Fase 8 — PWA e deploy
 - [ ] `@vite-pwa/nuxt`, manifest, ícones

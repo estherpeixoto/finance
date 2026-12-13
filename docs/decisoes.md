@@ -36,3 +36,7 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-12 | Editar datas da fatura não altera `mes_referencia` | `mes_referencia` é a identidade (único cartão+mês); edição só ajusta fechamento/vencimento (feriados) |
 | 2026-12-12 | Pagamento grava `paga_em = hoje` (SP); desfazer grava `null` | Única ação manual; status segue derivado das datas/paga_em |
 | 2026-12-12 | Lista de faturas por cartão inclui `totalCentavos` | Evita uma chamada por fatura para montar abas/cards |
+| 2026-12-13 | Cartão selecionado é estado global (`useCartaoSelecionado`: `useState` + `localStorage`) | Lembra o último cartão e unifica os `<select>` temporários das Fases 5–6 entre as telas |
+| 2026-12-13 | Resumo da Home numa única rota `GET /api/cartoes/:id/resumo` | Evita o cliente juntar 4 chamadas; servidor compõe fatura aberta, limite, próximas e últimos |
+| 2026-12-13 | "Últimos lançamentos" é por compra (não por parcela) | Mostra o que a usuária digitou: descrição, categoria, `Nx` e valor total |
+| 2026-12-13 | Saudação da Home sem nome ("Olá") | App pessoal sem login; não embutir nome fixo |

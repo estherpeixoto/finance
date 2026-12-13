@@ -3,7 +3,7 @@
 // `statusFatura` é pura. `faturaAberta` e `proximaFatura` leem/criam no banco e
 // recebem o `db` por parâmetro (injeção) para serem testáveis contra um SQLite
 // isolado — o chamador real passa `useDb()`.
-import { and, asc, eq, gte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import * as schema from '../db/schema'
 import type { Cartao, Fatura } from '../db/schema'
@@ -153,5 +153,53 @@ export function lancamentosDaFatura(db: Db, faturaId: number): LancamentoDaFatur
     .innerJoin(schema.categoria, eq(schema.categoria.id, schema.compra.categoriaId))
     .where(eq(schema.parcela.faturaId, faturaId))
     .orderBy(asc(schema.compra.id), asc(schema.parcela.numero))
+    .all()
+}
+
+/**
+ * Limite disponível do cartão: `limite_centavos` menos a soma das parcelas em
+ * faturas **não pagas** (aberta, fechadas não pagas e futuras).
+ */
+export function limiteDisponivel(db: Db, cartaoId: number): number {
+  const cartao = db
+    .select({ limite: schema.cartao.limiteCentavos })
+    .from(schema.cartao)
+    .where(eq(schema.cartao.id, cartaoId))
+    .get()
+  if (!cartao) throw new Error(`Cartão ${cartaoId} não encontrado`)
+
+  const comprometido = db
+    .select({ total: sql<number>`coalesce(sum(${schema.parcela.valorCentavos}), 0)` })
+    .from(schema.parcela)
+    .innerJoin(schema.fatura, eq(schema.fatura.id, schema.parcela.faturaId))
+    .where(and(eq(schema.fatura.cartaoId, cartaoId), isNull(schema.fatura.pagaEm)))
+    .get()
+
+  return cartao.limite - (comprometido?.total ?? 0)
+}
+
+export interface LancamentoRecente {
+  compraId: number
+  descricao: string
+  categoria: string
+  numParcelas: number
+  valorTotalCentavos: number
+}
+
+/** Últimas compras do cartão (por id desc), com a categoria. */
+export function ultimosLancamentos(db: Db, cartaoId: number, limite: number): LancamentoRecente[] {
+  return db
+    .select({
+      compraId: schema.compra.id,
+      descricao: schema.compra.descricao,
+      categoria: schema.categoria.nome,
+      numParcelas: schema.compra.numParcelas,
+      valorTotalCentavos: schema.compra.valorTotalCentavos,
+    })
+    .from(schema.compra)
+    .innerJoin(schema.categoria, eq(schema.categoria.id, schema.compra.categoriaId))
+    .where(eq(schema.compra.cartaoId, cartaoId))
+    .orderBy(desc(schema.compra.id))
+    .limit(limite)
     .all()
 }

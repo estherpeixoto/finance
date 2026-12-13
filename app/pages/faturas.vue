@@ -40,7 +40,12 @@ interface FaturaDetalhe {
 
 const { data: cartoes } = await useFetch<Cartao[]>('/api/cartoes', { default: () => [] })
 
-const cartaoId = ref<number | null>(cartoes.value[0]?.id ?? null)
+const { cartaoId, definir } = useCartaoSelecionado()
+// Garante que o cartão selecionado existe na lista; senão, cai no primeiro.
+if (cartoes.value.length && !cartoes.value.some(c => c.id === cartaoId.value)) {
+  definir(cartoes.value[0]!.id)
+}
+
 const faturas = ref<FaturaLista[]>([])
 const faturaId = ref<number | null>(null)
 const detalhe = ref<FaturaDetalhe | null>(null)
@@ -166,7 +171,12 @@ function metaLancamento(l: Lancamento): string {
     <template v-else>
       <div class="campo">
         <label for="cartao">Cartão</label>
-        <select id="cartao" v-model="cartaoId" class="input">
+        <select
+          id="cartao"
+          class="input"
+          :value="cartaoId"
+          @change="definir(Number(($event.target as HTMLSelectElement).value))"
+        >
           <option v-for="c in cartoes" :key="c.id" :value="c.id">
             {{ c.nome }}
           </option>

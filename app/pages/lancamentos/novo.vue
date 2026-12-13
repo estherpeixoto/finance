@@ -23,10 +23,15 @@ interface Fatura {
 const { data: cartoes } = await useFetch<Cartao[]>('/api/cartoes', { default: () => [] })
 const { data: categorias } = await useFetch<Categoria[]>('/api/categorias', { default: () => [] })
 
+const { cartaoId, definir } = useCartaoSelecionado()
+// Garante que o cartão selecionado existe na lista; senão, cai no primeiro.
+if (cartoes.value.length && !cartoes.value.some(c => c.id === cartaoId.value)) {
+  definir(cartoes.value[0]!.id)
+}
+
 const valorTexto = ref('')
 const descricao = ref('')
 const categoriaId = ref<number | null>(null)
-const cartaoId = ref<number | null>(cartoes.value[0]?.id ?? null)
 const numParcelas = ref(1)
 const faturaId = ref<number | null>(null)
 const faturas = ref<Fatura[]>([])
@@ -167,7 +172,12 @@ async function salvar() {
 
       <div class="campo">
         <label for="cartao">Cartão</label>
-        <select id="cartao" v-model="cartaoId" class="input">
+        <select
+          id="cartao"
+          class="input"
+          :value="cartaoId"
+          @change="definir(Number(($event.target as HTMLSelectElement).value))"
+        >
           <option v-for="c in cartoes" :key="c.id" :value="c.id">
             {{ c.nome }}
           </option>
