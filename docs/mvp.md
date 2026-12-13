@@ -42,6 +42,9 @@ O maior risco é o atrito de entrada. Lançar uma compra tem que levar 2–3 toq
 
 - **Importação de fatura por CSV** (Fase 9): começou pelo Nubank, com dedup e nome
   "fantasia" editável. Estrutura extensível para outros bancos (Itaú etc.).
+- **Divisão de despesas** (Fase 10): dividir uma linha da fatura com pessoas (cadastro
+  reutilizável), controlar quem deve e quem pagou. É um "a receber" — não altera a fatura
+  nem o limite — e sobrevive à reimportação do CSV.
 
 ## Fora do MVP
 

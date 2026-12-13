@@ -66,6 +66,29 @@ O que de fato aparece em cada fatura.
 | id | integer pk | |
 | nome | text, único | seed: Alimentação, Transporte, Casa, Lazer, Saúde, Outros. Único viabiliza seed idempotente |
 
+### `pessoa`
+Cadastro reutilizável de quem se divide uma despesa (não só família).
+
+| campo | tipo | nota |
+|---|---|---|
+| id | integer pk | |
+| nome | text, único | find-or-create idempotente pelo nome |
+| criado_em | text | |
+
+### `divisao`
+O que uma pessoa deve numa **linha da fatura (parcela)**. É um "a receber".
+
+| campo | tipo | nota |
+|---|---|---|
+| id | integer pk | |
+| parcela_id | fk → parcela | cascade delete (segue a parcela) |
+| pessoa_id | fk → pessoa | |
+| valor_centavos | integer | > 0; o que a pessoa deve |
+| recebido_em | text, null | null = em aberto; preenchido = quitado (única ação manual) |
+| criado_em | text | |
+
+Único: `(parcela_id, pessoa_id)` — cada pessoa aparece uma vez por linha (edita o valor).
+
 ## Regras
 
 ### Status da fatura (derivado)
@@ -105,6 +128,21 @@ Soma de `parcela.valor_centavos` da fatura.
 
 ### Excluir compra
 Remove a compra e todas as parcelas. Faturas vazias permanecem (inofensivo).
+
+### Divisão de despesas (v2)
+Dividir uma **linha da fatura (parcela)** com pessoas, para controlar quem deve e quem pagou.
+- **É um "a receber": não altera o total da fatura nem o limite do cartão.** Ela continua
+  devendo o valor cheio ao cartão; a divisão só rastreia o reembolso.
+- `sua parte = valor da parcela − soma das divisões`. Registra-se só o que os outros devem.
+- `a receber da linha = soma das divisões com recebido_em = null`. Status é derivado
+  (`recebido_em` é a única coisa marcada à mão), como no pagamento da fatura.
+- **Invariante:** a soma das divisões de uma parcela não passa do valor da parcela (validado).
+- **Dividir igualmente:** `ratear(valor, n)` (resto na 1ª parte, como as parcelas). Incluindo
+  a minha parte, rateia por `pessoas + 1` e o resto fica comigo. Substitui as divisões da linha.
+- **Sobrevive à reimportação do CSV:** a divisão anexa à `parcela`, que o dedup
+  (`onConflictDoNothing` na compra) não recria. `editarCompra` (edição manual) recria as
+  parcelas e, por cascade, limpa as divisões daquela compra — itens importados usam o
+  endpoint de renomear (não recriam parcela) e não são afetados.
 
 ### Importação de fatura por CSV (v2)
 Um parser por banco em `server/utils/importadores/` (hoje só Nubank). Cada linha do extrato

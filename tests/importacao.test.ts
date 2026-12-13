@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { compra as compraTable } from '../server/db/schema'
+import { criarDivisao, divisoesDaParcela } from '../server/utils/divisao'
 import { lancamentosDaFatura, obterFaturaDoVencimento, totalFatura } from '../server/utils/fatura'
 import { parseNubank } from '../server/utils/importadores/nubank'
 import { importarLancamentos } from '../server/utils/importacao'
@@ -72,5 +73,28 @@ describe('importarLancamentos', () => {
     const depois = db.select().from(compraTable).where(eq(compraTable.id, alvo.id)).get()!
     expect(depois.descricao).toBe('Capinha do celular') // nome fantasia preservado
     expect(depois.tituloOriginal).toBe('Shopee *Shopfavs - Parcela 2/12') // vínculo intacto
+  })
+
+  it('reimportar preserva as divisões de uma parcela', () => {
+    const db = criarDbDeTeste()
+    const cartao = inserirCartao(db, { nome: 'Nubank', diaFechamento: 3, diaVencimento: 14 })
+    importar(db, cartao.id)
+
+    const fatura = obterFaturaDoVencimento(db, cartao.id, '2027-01-14')
+    const economart = lancamentosDaFatura(db, fatura.id).find(l => l.descricao === 'Economart')!
+    criarDivisao(db, economart.parcelaId, { nome: 'Amiga', valorCentavos: 10000 })
+
+    // Reimportar o mesmo extrato não recria a parcela, então a divisão permanece.
+    const segunda = importar(db, cartao.id)
+    expect(segunda.importados).toBe(0)
+
+    const divisoes = divisoesDaParcela(db, economart.parcelaId)
+    expect(divisoes).toHaveLength(1)
+    expect(divisoes[0]!.pessoa).toBe('Amiga')
+    expect(divisoes[0]!.valorCentavos).toBe(10000)
+
+    // E o lançamento continua mostrando o a receber.
+    const economartDepois = lancamentosDaFatura(db, fatura.id).find(l => l.descricao === 'Economart')!
+    expect(economartDepois.aReceberCentavos).toBe(10000)
   })
 })

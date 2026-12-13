@@ -54,3 +54,11 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] `importarLancamentos` idempotente (dedup por `importacao_chave`) + testes
 - [x] API: `POST /api/importacoes`, `GET /api/importadores`, `PUT /api/compras/[id]/nome`
 - [x] Tela `importar.vue` + editar nome "fantasia" na fatura (mantendo o vínculo original)
+
+## Fase 10 — Divisão de despesas (quem me deve)
+- [x] Tabelas `pessoa` e `divisao` (único parcela+pessoa) + migration `0002`
+- [x] `ratear` + validação + lógica `divisao.ts` (criar/editar/remover, recebido, dividir igual, totais) + testes
+- [x] API: pessoas (lista/cadastro/resumo), divisões por parcela (get/post/igual), `divisoes/[id]` (put/delete/recebimento)
+- [x] `lancamentosDaFatura` devolve `aReceberCentavos`/`divididoCentavos` por linha
+- [x] Telas: `/lancamentos/[parcelaId]/dividir`, `/pessoas`, selo + botão dividir na fatura
+- [x] Divisão sobrevive à reimportação do CSV (teste)

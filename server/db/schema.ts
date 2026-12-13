@@ -81,6 +81,41 @@ export const parcela = sqliteTable('parcela', {
   valorCentavos: integer('valor_centavos').notNull(),
 })
 
+// Pessoas com quem se divide uma despesa (cadastro reutilizável).
+export const pessoa = sqliteTable('pessoa', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  // nome único: cadastro limpo e find-or-create idempotente (como categoria).
+  nome: text('nome').notNull().unique(),
+  criadoEm: text('criado_em')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+})
+
+// Divisão de uma linha da fatura (parcela) com uma pessoa: o que ela deve.
+// É um "a receber" — não altera o total da fatura nem o limite do cartão.
+// A sua parte é o resto: valor da parcela − soma das divisões.
+export const divisao = sqliteTable(
+  'divisao',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    // Segue a parcela: excluir a compra (cascade na parcela) remove as divisões.
+    parcelaId: integer('parcela_id')
+      .notNull()
+      .references(() => parcela.id, { onDelete: 'cascade' }),
+    pessoaId: integer('pessoa_id')
+      .notNull()
+      .references(() => pessoa.id),
+    valorCentavos: integer('valor_centavos').notNull(), // > 0 (validado na API)
+    // recebido_em null = em aberto; preenchido = quitado. Status derivado; única ação manual.
+    recebidoEm: text('recebido_em'),
+    criadoEm: text('criado_em')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  // Cada pessoa aparece uma vez por linha: edita-se o valor em vez de duplicar.
+  t => [uniqueIndex('divisao_parcela_pessoa_unico').on(t.parcelaId, t.pessoaId)],
+)
+
 // Tipos inferidos para uso nas APIs (server/api/) das próximas fases.
 export type Categoria = typeof categoria.$inferSelect
 export type NovaCategoria = typeof categoria.$inferInsert
@@ -92,3 +127,7 @@ export type Compra = typeof compra.$inferSelect
 export type NovaCompra = typeof compra.$inferInsert
 export type Parcela = typeof parcela.$inferSelect
 export type NovaParcela = typeof parcela.$inferInsert
+export type Pessoa = typeof pessoa.$inferSelect
+export type NovaPessoa = typeof pessoa.$inferInsert
+export type Divisao = typeof divisao.$inferSelect
+export type NovaDivisao = typeof divisao.$inferInsert

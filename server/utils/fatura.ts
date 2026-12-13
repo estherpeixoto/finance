@@ -164,6 +164,9 @@ export interface LancamentoDaFatura {
   numero: number
   numParcelas: number
   valorCentavos: number
+  // Divisão (quem me deve) desta linha; 0 quando não há divisão.
+  divididoCentavos: number // soma de todas as divisões
+  aReceberCentavos: number // soma das divisões em aberto
 }
 
 /**
@@ -181,6 +184,9 @@ export function lancamentosDaFatura(db: Db, faturaId: number): LancamentoDaFatur
       numero: schema.parcela.numero,
       numParcelas: schema.compra.numParcelas,
       valorCentavos: schema.parcela.valorCentavos,
+      // Subconsultas por parcela: evitam duplicar linhas no join com divisao.
+      divididoCentavos: sql<number>`coalesce((select sum(d.valor_centavos) from divisao d where d.parcela_id = ${schema.parcela.id}), 0)`,
+      aReceberCentavos: sql<number>`coalesce((select sum(d.valor_centavos) from divisao d where d.parcela_id = ${schema.parcela.id} and d.recebido_em is null), 0)`,
     })
     .from(schema.parcela)
     .innerJoin(schema.compra, eq(schema.compra.id, schema.parcela.compraId))

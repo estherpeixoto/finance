@@ -55,3 +55,9 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-13 | Um parser por banco em `server/utils/importadores/` | Extensível: novo banco = novo arquivo + entrada no registro |
 | 2026-12-13 | Fatura-alvo pelo vencimento do extrato, não pela data das linhas | Pré-preenchido do nome do arquivo (`..._YYYY-MM-DD.csv`); find-or-create da fatura daquele mês |
 | 2026-12-13 | Em dev, `useDb()` aplica migrations pendentes na 1ª conexão (`import.meta.dev`); produção segue explícita | Evita 500 "no such column" após `git pull` sem `db:migrate`; `import.meta.dev` vira `false` no build, então não roda em runtime de produção |
+| 2026-12-13 | Divisão de despesa é "a receber" anexado à parcela; não altera fatura/limite | Ela deve o valor cheio ao cartão; a divisão só rastreia o reembolso de terceiros |
+| 2026-12-13 | Divide-se por linha da fatura (parcela), não pela compra | É o que aparece na tela; no barzinho é 1 linha. Sua parte = valor − soma das divisões |
+| 2026-12-13 | `pessoa` é cadastro único (nome); `divisao` única em (parcela, pessoa) | Reaproveita pessoas entre despesas (total por pessoa); cada pessoa 1x por linha (edita o valor) |
+| 2026-12-13 | Soma das divisões ≤ valor da parcela (validado); recebido derivado de `recebido_em` | Impede dividir mais que a linha; pagamento é a única ação manual, como na fatura |
+| 2026-12-13 | "Dividir igualmente" via `ratear` no servidor (resto na 1ª); opção de incluir minha parte | Cálculo de dinheiro numa função única testada; a sobra fica comigo quando entro no rateio |
+| 2026-12-13 | Divisão sobrevive à reimportação (anexa à parcela, não recriada no dedup) | Mantém a exigência de não perder a importação; `editarCompra` manual recria parcela e limpa |
