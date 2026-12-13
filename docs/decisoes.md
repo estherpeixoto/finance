@@ -21,3 +21,6 @@ Uma linha por decisão: o quê e por quê.
 | 2026-11-29 | Utilitário de dinheiro em `app/utils/` | É conversão de UI; o servidor só troca centavos inteiros |
 | 2026-11-29 | `parseBRL` com matemática inteira (sem float) | Fiel à regra "dinheiro é inteiro em centavos"; evita erro de arredondamento |
 | 2026-11-29 | `tsx` para rodar o seed (`pnpm db:seed`) | Runner de TS fora do Nuxt, confiável; devDependency |
+| 2026-12-12 | Container único (Podman) em vez de multi-stage | App pessoal; manter devDeps deixa `build`/`db:migrate`/`db:seed` iguais ao dev dentro do container. Tamanho da imagem não é prioridade |
+| 2026-12-12 | Migrations + seed no entrypoint, a cada boot | O banco vive num volume; aplicar na subida garante schema pronto sem passo manual. Seed é idempotente |
+| 2026-12-12 | SQLite num volume `financas-data` em `/app/.data` | Persiste o banco entre recriações do container; backup = copiar o volume |

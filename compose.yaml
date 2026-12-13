@@ -1,0 +1,21 @@
+# Uso: `podman-compose up -d --build`  (ou `docker compose ...`)
+# O banco SQLite persiste no volume `financas-data`.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: minhas-financas
+    container_name: minhas-financas
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_PATH: /app/.data/app.sqlite
+      NITRO_HOST: 0.0.0.0
+      NITRO_PORT: "3000"
+    volumes:
+      - financas-data:/app/.data
+    restart: unless-stopped
+
+volumes:
+  financas-data:
