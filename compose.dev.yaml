@@ -1,0 +1,25 @@
+# Desenvolvimento com hot reload:
+#   podman-compose -f compose.dev.yaml up --build
+# O código do host é montado em /app (reload ao salvar). O node_modules fica num
+# volume do container. O banco aparece em ./.data no host.
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Containerfile.dev
+    image: minhas-financas-dev
+    container_name: minhas-financas-dev
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_PATH: /app/.data/app.sqlite
+      NITRO_HOST: 0.0.0.0
+      NITRO_PORT: "3000"
+      # Hot reload confiável sob bind mount (WSL/Podman): força polling.
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - .:/app
+      - financas-dev-node-modules:/app/node_modules
+
+volumes:
+  financas-dev-node-modules:

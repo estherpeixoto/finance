@@ -1,0 +1,29 @@
+# Fora do contexto de build (evita copiar artefatos pesados e o node_modules do
+# host — o better-sqlite3 nativo precisa ser compilado dentro do container).
+node_modules
+.pnpm-store
+node-compile-cache
+.output
+.nuxt
+.nitro
+.cache
+.data
+dist
+
+.git
+.gitignore
+
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+logs
+*.log
+
+.env
+.env.*
+!.env.example
+
+.DS_Store
+.idea
+.fleet
