@@ -1,0 +1,14 @@
+# Imagem de desenvolvimento: roda `pnpm dev` com hot reload.
+# O código é montado por bind no compose.dev.yaml e o node_modules vive num
+# volume nomeado (compilado dentro do container, nunca o do host). As deps são
+# instaladas no primeiro `up` pelo entrypoint — por isso a imagem é mínima.
+FROM node:22-bookworm
+
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+RUN corepack enable && corepack prepare pnpm@9 --activate
+
+WORKDIR /app
+
+EXPOSE 3000
+ENTRYPOINT ["sh", "./docker-entrypoint.dev.sh"]
