@@ -40,3 +40,7 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-13 | Resumo da Home numa única rota `GET /api/cartoes/:id/resumo` | Evita o cliente juntar 4 chamadas; servidor compõe fatura aberta, limite, próximas e últimos |
 | 2026-12-13 | "Últimos lançamentos" é por compra (não por parcela) | Mostra o que a usuária digitou: descrição, categoria, `Nx` e valor total |
 | 2026-12-13 | Saudação da Home sem nome ("Olá") | App pessoal sem login; não embutir nome fixo |
+| 2026-12-13 | PWA via `@vite-pwa/nuxt` (aprovada) | Torna o app instalável no celular (manifest + service worker) |
+| 2026-12-13 | Service worker mínimo (`navigateFallback: null`), offline fora do MVP | Instalabilidade sem servir páginas SSR obsoletas nem cachear dados |
+| 2026-12-13 | Ícones gerados de um SVG no repo | Sem depender de ferramenta externa; versionados em `public/` |
+| 2026-12-13 | Migrations em produção são passo explícito (`db:migrate`) | Simples primeiro; sem auto-migração em runtime. Deploy em `docs/deploy.md` |

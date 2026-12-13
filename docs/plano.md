@@ -40,6 +40,6 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Botão "+"
 
 ## Fase 8 — PWA e deploy
-- [ ] `@vite-pwa/nuxt`, manifest, ícones
-- [ ] Revisão a 390px
-- [ ] Deploy (instância própria, protegida no proxy/acesso)
+- [x] `@vite-pwa/nuxt`, manifest, ícones
+- [x] Revisão a 390px
+- [x] Deploy (instância própria, protegida no proxy/acesso) — documentado em `docs/deploy.md`
