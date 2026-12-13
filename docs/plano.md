@@ -43,3 +43,14 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] `@vite-pwa/nuxt`, manifest, ícones
 - [x] Revisão a 390px
 - [x] Deploy (instância própria, protegida no proxy/acesso) — documentado em `docs/deploy.md`
+
+---
+
+# v2
+
+## Fase 9 — Importação de fatura por CSV (Nubank)
+- [x] Campos de import na `compra` (`origem`, `titulo_original`, `importacao_chave` UNIQUE) + migration
+- [x] Parser por banco em `server/utils/importadores/` (Nubank; extensível) + testes
+- [x] `importarLancamentos` idempotente (dedup por `importacao_chave`) + testes
+- [x] API: `POST /api/importacoes`, `GET /api/importadores`, `PUT /api/compras/[id]/nome`
+- [x] Tela `importar.vue` + editar nome "fantasia" na fatura (mantendo o vínculo original)

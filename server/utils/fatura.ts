@@ -7,7 +7,7 @@ import { and, asc, desc, eq, gte, isNull, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import * as schema from '../db/schema'
 import type { Cartao, Fatura } from '../db/schema'
-import { proximaOcorrenciaDoDia } from './datas'
+import { proximaOcorrenciaDoDia, ultimoDiaDoMes } from './datas'
 
 type Db = BetterSQLite3Database<typeof schema>
 
@@ -111,6 +111,38 @@ export function proximaFatura(db: Db, fatura: Fatura): Fatura {
   })
 }
 
+/**
+ * Fatura do cartão para um vencimento `YYYY-MM-DD` (mês de referência = mês do
+ * vencimento). Usada na importação por CSV. Se não existir, cria: o vencimento vem do
+ * extrato (confiável) e o fechamento é derivado do dia de fechamento do cartão — no mesmo
+ * mês se `diaFechamento <= dia do vencimento`, senão no mês anterior.
+ */
+export function obterFaturaDoVencimento(db: Db, cartaoId: number, vencimento: string): Fatura {
+  const mesReferencia = vencimento.slice(0, 7)
+  const existente = db
+    .select()
+    .from(schema.fatura)
+    .where(and(eq(schema.fatura.cartaoId, cartaoId), eq(schema.fatura.mesReferencia, mesReferencia)))
+    .get()
+  if (existente) return existente
+
+  const cartao = db.select().from(schema.cartao).where(eq(schema.cartao.id, cartaoId)).get()
+  if (!cartao) throw new Error(`Cartão ${cartaoId} não encontrado`)
+
+  const [ano, mes] = vencimento.split('-').map(Number) as [number, number, number]
+  const diaVenc = Number(vencimento.slice(8, 10))
+  let fechAno = ano
+  let fechMes = mes
+  if (cartao.diaFechamento > diaVenc) {
+    fechMes = mes === 1 ? 12 : mes - 1
+    fechAno = mes === 1 ? ano - 1 : ano
+  }
+  const fechDia = Math.min(cartao.diaFechamento, ultimoDiaDoMes(fechAno, fechMes))
+  const dataFechamento = `${fechAno}-${String(fechMes).padStart(2, '0')}-${String(fechDia).padStart(2, '0')}`
+
+  return criarOuObterFatura(db, { cartaoId, mesReferencia, dataFechamento, dataVencimento: vencimento })
+}
+
 /** Total da fatura: soma das parcelas (0 se vazia). */
 export function totalFatura(db: Db, faturaId: number): number {
   const linha = db
@@ -127,6 +159,7 @@ export interface LancamentoDaFatura {
   parcelaId: number
   compraId: number
   descricao: string
+  tituloOriginal: string | null
   categoria: string
   numero: number
   numParcelas: number
@@ -143,6 +176,7 @@ export function lancamentosDaFatura(db: Db, faturaId: number): LancamentoDaFatur
       parcelaId: schema.parcela.id,
       compraId: schema.compra.id,
       descricao: schema.compra.descricao,
+      tituloOriginal: schema.compra.tituloOriginal,
       categoria: schema.categoria.nome,
       numero: schema.parcela.numero,
       numParcelas: schema.compra.numParcelas,

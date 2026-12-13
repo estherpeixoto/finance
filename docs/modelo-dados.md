@@ -34,12 +34,20 @@ Uma compra é o que o usuário digitou. À vista = 1 parcela.
 |---|---|---|
 | id | integer pk | |
 | cartao_id | fk → cartao | |
-| descricao | text | |
+| descricao | text | nome "fantasia" editável (no import, começa como o título-base do CSV) |
 | categoria_id | fk → categoria | |
 | valor_total_centavos | integer | |
 | num_parcelas | integer | 1–24 |
 | data_compra | text, null | informativa; autopreenchida com hoje |
+| origem | text, null | banco da importação (ex.: `nubank`); null = lançada à mão |
+| titulo_original | text, null | texto imutável vindo do CSV — o vínculo de deduplicação |
+| importacao_chave | text, null, **único** | `origem\|titulo_original\|valor\|data`; null = manual |
 | criado_em | text | |
+
+Deduplicação da importação: `importacao_chave` é UNIQUE e o insert usa `onConflictDoNothing`,
+então reimportar o mesmo extrato não duplica. NULLs são distintos no SQLite, logo compras
+manuais (chave null) nunca colidem. Renomear `descricao` não afeta a chave (keyed no
+`titulo_original`), então o nome "fantasia" sobrevive a reimportações.
 
 ### `parcela`
 O que de fato aparece em cada fatura.
@@ -97,3 +105,13 @@ Soma de `parcela.valor_centavos` da fatura.
 
 ### Excluir compra
 Remove a compra e todas as parcelas. Faturas vazias permanecem (inofensivo).
+
+### Importação de fatura por CSV (v2)
+Um parser por banco em `server/utils/importadores/` (hoje só Nubank). Cada linha do extrato
+= **um lançamento** (1 `compra` + 1 `parcela`): o banco já fatiou as parcelas, então
+importamos só a parcela que caiu nesta fatura (sem reconstruir a compra inteira).
+- A fatura-alvo vem do **vencimento do extrato** (não da data das linhas); find-or-create do
+  mês. No Nubank, o vencimento é pré-preenchido pelo nome do arquivo (`..._YYYY-MM-DD.csv`).
+- `descricao` = título-base (sem o sufixo `- Parcela k/n`); `num_parcelas` = n;
+  `parcela.numero` = k; `categoria_id` = "Outros".
+- A linha final de total somada à mão e linhas em branco são ignoradas.

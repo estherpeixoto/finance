@@ -20,6 +20,7 @@ interface Lancamento {
   parcelaId: number
   compraId: number
   descricao: string
+  tituloOriginal: string | null
   categoria: string
   numero: number
   numParcelas: number
@@ -152,13 +153,47 @@ function mensagemErro(e: unknown, padrao: string): string {
 function metaLancamento(l: Lancamento): string {
   return l.numParcelas > 1 ? `${l.categoria} · ${l.numero}/${l.numParcelas}` : l.categoria
 }
+
+// Edição do nome "fantasia" de um lançamento (mantém o título original/vínculo).
+const editandoNomeId = ref<number | null>(null)
+const nomeEditado = ref('')
+const salvandoNome = ref(false)
+
+function abrirEdicaoNome(l: Lancamento) {
+  editandoNomeId.value = l.compraId
+  nomeEditado.value = l.descricao
+}
+
+async function salvarNome(l: Lancamento) {
+  const nome = nomeEditado.value.trim()
+  if (!nome) return
+  salvandoNome.value = true
+  erro.value = null
+  try {
+    await $fetch(`/api/compras/${l.compraId}/nome`, { method: 'PUT', body: { descricao: nome } })
+    editandoNomeId.value = null
+    if (faturaId.value != null) await carregarDetalhe(faturaId.value)
+  }
+  catch (e: unknown) {
+    erro.value = mensagemErro(e, 'Não foi possível renomear o lançamento.')
+  }
+  finally {
+    salvandoNome.value = false
+  }
+}
 </script>
 
 <template>
   <div class="pagina">
-    <h1 class="titulo">
-      Faturas
-    </h1>
+    <div class="cabecalho">
+      <h1 class="titulo">
+        Faturas
+      </h1>
+      <NuxtLink v-if="cartoes.length" to="/importar" class="importar-link">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M5 21h14" /></svg>
+        Importar CSV
+      </NuxtLink>
+    </div>
 
     <p v-if="!cartoes.length" class="vazio">
       Nenhum cartão ainda.
@@ -257,11 +292,32 @@ function metaLancamento(l: Lancamento): string {
 
       <div v-if="detalhe && detalhe.lancamentos.length" class="lista-card">
         <div v-for="l in detalhe.lancamentos" :key="l.parcelaId" class="lancamento">
-          <div class="lancamento-textos">
-            <span class="lancamento-desc">{{ l.descricao }}</span>
-            <span class="lancamento-meta">{{ metaLancamento(l) }}</span>
-          </div>
-          <span class="lancamento-valor num">{{ formatarBRL(l.valorCentavos) }}</span>
+          <form v-if="editandoNomeId === l.compraId" class="editar-nome" @submit.prevent="salvarNome(l)">
+            <input v-model="nomeEditado" class="input" aria-label="Nome do lançamento">
+            <div class="editar-acoes">
+              <button type="button" class="link-acao" @click="editandoNomeId = null">
+                Cancelar
+              </button>
+              <button type="submit" class="link-acao forte" :disabled="salvandoNome">
+                Salvar
+              </button>
+            </div>
+            <span v-if="l.tituloOriginal" class="lancamento-origem">Original: {{ l.tituloOriginal }}</span>
+          </form>
+
+          <template v-else>
+            <div class="lancamento-textos">
+              <span class="lancamento-desc">{{ l.descricao }}</span>
+              <span class="lancamento-meta">{{ metaLancamento(l) }}</span>
+              <span v-if="l.tituloOriginal" class="lancamento-origem">{{ l.tituloOriginal }}</span>
+            </div>
+            <div class="lancamento-direita">
+              <span class="lancamento-valor num">{{ formatarBRL(l.valorCentavos) }}</span>
+              <button type="button" class="editar-botao" :aria-label="`Editar nome de ${l.descricao}`" @click="abrirEdicaoNome(l)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+              </button>
+            </div>
+          </template>
         </div>
       </div>
       <p v-else-if="detalhe" class="vazio">
@@ -281,6 +337,22 @@ function metaLancamento(l: Lancamento): string {
   margin: 0;
   font-size: 22px;
   font-weight: 700;
+}
+.cabecalho {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.importar-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--acento);
+  white-space: nowrap;
 }
 
 .vazio {
@@ -458,8 +530,61 @@ function metaLancamento(l: Lancamento): string {
   font-size: 12px;
   color: var(--cor-texto-suave);
 }
+.lancamento-origem {
+  font-size: 11px;
+  color: var(--cor-texto-suave);
+  opacity: 0.8;
+}
+.lancamento-direita {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
 .lancamento-valor {
   font-size: 14px;
   font-weight: 600;
+}
+.editar-botao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+}
+.editar-botao:hover {
+  background: var(--cor-fundo);
+  color: var(--acento);
+}
+
+.editar-nome {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 0;
+}
+.editar-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+}
+.link-acao {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+}
+.link-acao.forte {
+  color: var(--acento);
 }
 </style>

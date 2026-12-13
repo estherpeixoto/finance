@@ -44,3 +44,10 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-13 | Service worker mínimo (`navigateFallback: null`), offline fora do MVP | Instalabilidade sem servir páginas SSR obsoletas nem cachear dados |
 | 2026-12-13 | Ícones gerados de um SVG no repo | Sem depender de ferramenta externa; versionados em `public/` |
 | 2026-12-13 | Migrations em produção são passo explícito (`db:migrate`) | Simples primeiro; sem auto-migração em runtime. Deploy em `docs/deploy.md` |
+| 2026-12-13 | Importação CSV reusa `compra`/`parcela` (sem tabela nova) | As telas já leem daí; colunas de import nullable, compra manual fica intacta |
+| 2026-12-13 | Cada linha do CSV = um lançamento (1 compra + 1 parcela) | O banco já fatiou; importamos só a parcela que caiu nesta fatura, sem reconstruir a compra inteira |
+| 2026-12-13 | Dedup por `importacao_chave` UNIQUE (`origem\|titulo_original\|valor\|data`) + `onConflictDoNothing` | Idempotência: reimportar o mesmo extrato não duplica. NULL distinto no SQLite → compras manuais não colidem |
+| 2026-12-13 | `descricao` = nome "fantasia" editável; `titulo_original` imutável é o vínculo | Renomear no app sem perder o elo com o CSV; dedup keyed no título original sobrevive ao rename |
+| 2026-12-13 | Renomear usa endpoint próprio (`PUT /api/compras/:id/nome`), não `editarCompra` | `editarCompra` recria parcelas; o nome fantasia só altera `descricao` |
+| 2026-12-13 | Um parser por banco em `server/utils/importadores/` | Extensível: novo banco = novo arquivo + entrada no registro |
+| 2026-12-13 | Fatura-alvo pelo vencimento do extrato, não pela data das linhas | Pré-preenchido do nome do arquivo (`..._YYYY-MM-DD.csv`); find-or-create da fatura daquele mês |

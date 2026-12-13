@@ -40,22 +40,33 @@ export const fatura = sqliteTable(
   (t) => [uniqueIndex('fatura_cartao_mes_unico').on(t.cartaoId, t.mesReferencia)],
 )
 
-export const compra = sqliteTable('compra', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  cartaoId: integer('cartao_id')
-    .notNull()
-    .references(() => cartao.id),
-  descricao: text('descricao').notNull(),
-  categoriaId: integer('categoria_id')
-    .notNull()
-    .references(() => categoria.id),
-  valorTotalCentavos: integer('valor_total_centavos').notNull(),
-  numParcelas: integer('num_parcelas').notNull(), // 1–24 (validado na API)
-  dataCompra: text('data_compra'), // nullable — informativa, autopreenchida com hoje
-  criadoEm: text('criado_em')
-    .notNull()
-    .default(sql`CURRENT_TIMESTAMP`),
-})
+export const compra = sqliteTable(
+  'compra',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    cartaoId: integer('cartao_id')
+      .notNull()
+      .references(() => cartao.id),
+    // Nome "fantasia" editável. Em itens importados, começa como o título-base do CSV.
+    descricao: text('descricao').notNull(),
+    categoriaId: integer('categoria_id')
+      .notNull()
+      .references(() => categoria.id),
+    valorTotalCentavos: integer('valor_total_centavos').notNull(),
+    numParcelas: integer('num_parcelas').notNull(), // 1–24 (validado na API)
+    dataCompra: text('data_compra'), // nullable — informativa, autopreenchida com hoje
+    criadoEm: text('criado_em')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    // Importação por CSV (nullable = compra manual):
+    origem: text('origem'), // ex.: 'nubank'
+    tituloOriginal: text('titulo_original'), // texto imutável do extrato (o vínculo)
+    // Chave de deduplicação: origem|titulo_original|valor|data. Única — reimportar não duplica.
+    // NULLs são distintos no SQLite, então compras manuais não colidem.
+    importacaoChave: text('importacao_chave'),
+  },
+  t => [uniqueIndex('compra_importacao_chave_unico').on(t.importacaoChave)],
+)
 
 export const parcela = sqliteTable('parcela', {
   id: integer('id').primaryKey({ autoIncrement: true }),

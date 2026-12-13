@@ -38,10 +38,15 @@ O maior risco é o atrito de entrada. Lançar uma compra tem que levar 2–3 toq
 - Instalável no celular
 - Funciona bem a 390px de largura
 
+## v2 (pós-MVP)
+
+- **Importação de fatura por CSV** (Fase 9): começou pelo Nubank, com dedup e nome
+  "fantasia" editável. Estrutura extensível para outros bancos (Itaú etc.).
+
 ## Fora do MVP
 
 - Open Finance / integração com bancos
-- Importação de fatura (CSV/OFX): candidata à v2
+- Importação OFX (o CSV já entrou na v2)
 - Pagamento parcial, juros, rotativo
 - Estornos e créditos na fatura
 - Orçamento por categoria e alertas

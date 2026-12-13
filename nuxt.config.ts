@@ -43,7 +43,7 @@ export default defineNuxtConfig({
       ],
     },
     // Offline de dados está fora do MVP: SW mínimo, sem servir páginas SSR obsoletas.
-    workbox: {
+    generateSW: {
       navigateFallback: null,
       globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
     },
