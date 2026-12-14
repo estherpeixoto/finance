@@ -58,6 +58,10 @@ export const compra = sqliteTable(
     criadoEm: text('criado_em')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
+    // Arquivamento (soft delete): null = ativa; preenchida (YYYY-MM-DD) = arquivada.
+    // Arquivada sai do total da fatura e do limite, mas a linha e a importacao_chave
+    // permanecem — reimportar o CSV não a ressuscita. Status derivado, ação manual.
+    arquivadaEm: text('arquivada_em'),
     // Importação por CSV (nullable = compra manual):
     origem: text('origem'), // ex.: 'nubank'
     tituloOriginal: text('titulo_original'), // texto imutável do extrato (o vínculo)

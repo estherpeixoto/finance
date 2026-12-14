@@ -143,14 +143,19 @@ export function obterFaturaDoVencimento(db: Db, cartaoId: number, vencimento: st
   return criarOuObterFatura(db, { cartaoId, mesReferencia, dataFechamento, dataVencimento: vencimento })
 }
 
-/** Total da fatura: soma das parcelas (0 se vazia). */
+/**
+ * Total da fatura: soma das parcelas de compras **ativas** (0 se vazia).
+ * Compras arquivadas (soft delete) ficam de fora — é o que corrige o estorno
+ * negativo do Nubank, que entra como linha e some do total ao ser arquivado.
+ */
 export function totalFatura(db: Db, faturaId: number): number {
   const linha = db
     .select({
       total: sql<number>`coalesce(sum(${schema.parcela.valorCentavos}), 0)`,
     })
     .from(schema.parcela)
-    .where(eq(schema.parcela.faturaId, faturaId))
+    .innerJoin(schema.compra, eq(schema.compra.id, schema.parcela.compraId))
+    .where(and(eq(schema.parcela.faturaId, faturaId), isNull(schema.compra.arquivadaEm)))
     .get()
   return linha?.total ?? 0
 }
@@ -171,9 +176,17 @@ export interface LancamentoDaFatura {
 
 /**
  * Lançamentos de uma fatura: cada parcela em join com a compra e a categoria.
- * Ordenados por compra e número da parcela.
+ * Ordenados por compra e número da parcela. Por padrão só compras **ativas**;
+ * `arquivados: true` devolve só as arquivadas (seção "Arquivados").
  */
-export function lancamentosDaFatura(db: Db, faturaId: number): LancamentoDaFatura[] {
+export function lancamentosDaFatura(
+  db: Db,
+  faturaId: number,
+  opcoes: { arquivados?: boolean } = {},
+): LancamentoDaFatura[] {
+  const filtroArquivo = opcoes.arquivados
+    ? sql`${schema.compra.arquivadaEm} is not null`
+    : isNull(schema.compra.arquivadaEm)
   return db
     .select({
       parcelaId: schema.parcela.id,
@@ -191,9 +204,14 @@ export function lancamentosDaFatura(db: Db, faturaId: number): LancamentoDaFatur
     .from(schema.parcela)
     .innerJoin(schema.compra, eq(schema.compra.id, schema.parcela.compraId))
     .innerJoin(schema.categoria, eq(schema.categoria.id, schema.compra.categoriaId))
-    .where(eq(schema.parcela.faturaId, faturaId))
+    .where(and(eq(schema.parcela.faturaId, faturaId), filtroArquivo))
     .orderBy(asc(schema.compra.id), asc(schema.parcela.numero))
     .all()
+}
+
+/** Lançamentos arquivados de uma fatura (atalho para a seção "Arquivados"). */
+export function lancamentosArquivadosDaFatura(db: Db, faturaId: number): LancamentoDaFatura[] {
+  return lancamentosDaFatura(db, faturaId, { arquivados: true })
 }
 
 /**
@@ -212,7 +230,14 @@ export function limiteDisponivel(db: Db, cartaoId: number): number {
     .select({ total: sql<number>`coalesce(sum(${schema.parcela.valorCentavos}), 0)` })
     .from(schema.parcela)
     .innerJoin(schema.fatura, eq(schema.fatura.id, schema.parcela.faturaId))
-    .where(and(eq(schema.fatura.cartaoId, cartaoId), isNull(schema.fatura.pagaEm)))
+    .innerJoin(schema.compra, eq(schema.compra.id, schema.parcela.compraId))
+    .where(
+      and(
+        eq(schema.fatura.cartaoId, cartaoId),
+        isNull(schema.fatura.pagaEm),
+        isNull(schema.compra.arquivadaEm),
+      ),
+    )
     .get()
 
   return cartao.limite - (comprometido?.total ?? 0)
@@ -238,7 +263,7 @@ export function ultimosLancamentos(db: Db, cartaoId: number, limite: number): La
     })
     .from(schema.compra)
     .innerJoin(schema.categoria, eq(schema.categoria.id, schema.compra.categoriaId))
-    .where(eq(schema.compra.cartaoId, cartaoId))
+    .where(and(eq(schema.compra.cartaoId, cartaoId), isNull(schema.compra.arquivadaEm)))
     .orderBy(desc(schema.compra.id))
     .limit(limite)
     .all()

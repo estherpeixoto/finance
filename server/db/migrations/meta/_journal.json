@@ -22,6 +22,13 @@
       "when": 1797197689804,
       "tag": "0002_common_silver_centurion",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797268716824,
+      "tag": "0003_lumpy_korg",
+      "breakpoints": true
     }
   ]
 }

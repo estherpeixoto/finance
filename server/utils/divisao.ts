@@ -218,16 +218,22 @@ export interface TotalPorPessoa {
   aReceberCentavos: number
 }
 
-/** Pessoas com o total que devem (divisões em aberto), maior primeiro. */
+/**
+ * Pessoas com o total que devem (divisões em aberto), maior primeiro.
+ * Divisões de compras arquivadas não contam — a dívida foi removida da fatura.
+ * O left join até a compra preserva pessoas sem nenhuma divisão (total 0).
+ */
 export function totaisPorPessoa(db: Db): TotalPorPessoa[] {
   return db
     .select({
       pessoaId: schema.pessoa.id,
       pessoa: schema.pessoa.nome,
-      aReceberCentavos: sql<number>`coalesce(sum(case when ${schema.divisao.recebidoEm} is null then ${schema.divisao.valorCentavos} else 0 end), 0)`,
+      aReceberCentavos: sql<number>`coalesce(sum(case when ${schema.divisao.recebidoEm} is null and ${schema.compra.arquivadaEm} is null then ${schema.divisao.valorCentavos} else 0 end), 0)`,
     })
     .from(schema.pessoa)
     .leftJoin(schema.divisao, eq(schema.divisao.pessoaId, schema.pessoa.id))
+    .leftJoin(schema.parcela, eq(schema.parcela.id, schema.divisao.parcelaId))
+    .leftJoin(schema.compra, eq(schema.compra.id, schema.parcela.compraId))
     .groupBy(schema.pessoa.id)
     .orderBy(sql`3 desc`, schema.pessoa.nome)
     .all()

@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import * as schema from '../db/schema'
 import type { Compra, Fatura } from '../db/schema'
+import { hojeEmSaoPaulo } from './datas'
 import { proximaFatura } from './fatura'
 import type { DadosCompra } from './validacaoCompra'
 
@@ -92,4 +93,21 @@ export function editarCompra(db: Db, id: number, dados: DadosCompra): Compra {
     inserirParcelas(tx, id, dados.valorTotalCentavos, dados.numParcelas, faturaInicial)
     return atualizada
   })
+}
+
+/**
+ * Arquiva (soft delete) ou desarquiva uma compra.
+ * `arquivar=true` grava `arquivada_em = hoje (America/Sao_Paulo)`; `false` grava null.
+ * A linha e a `importacao_chave` permanecem — reimportar o CSV não a ressuscita.
+ * Arquivada sai do total da fatura, do limite e dos lançamentos ativos.
+ */
+export function arquivarCompra(db: Db, id: number, arquivar: boolean): Compra {
+  const atualizada = db
+    .update(schema.compra)
+    .set({ arquivadaEm: arquivar ? hojeEmSaoPaulo() : null })
+    .where(eq(schema.compra.id, id))
+    .returning()
+    .get()
+  if (!atualizada) throw new Error(`Compra ${id} não encontrada`)
+  return atualizada
 }

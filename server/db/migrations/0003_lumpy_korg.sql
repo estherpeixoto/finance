@@ -1,0 +1,1 @@
+ALTER TABLE `compra` ADD `arquivada_em` text;

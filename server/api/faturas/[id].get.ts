@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { useDb } from '../../db'
 import { cartao, fatura } from '../../db/schema'
 import { hojeEmSaoPaulo } from '../../utils/datas'
-import { lancamentosDaFatura, statusFatura, totalFatura } from '../../utils/fatura'
+import { lancamentosArquivadosDaFatura, lancamentosDaFatura, statusFatura, totalFatura } from '../../utils/fatura'
 
 // Detalhe de uma fatura: status derivado, total, cartão e lançamentos.
 export default defineEventHandler((event) => {
@@ -26,5 +26,6 @@ export default defineEventHandler((event) => {
     totalCentavos: totalFatura(db, f.id),
     cartao: c ? { id: c.id, nome: c.nome, cor: c.cor } : null,
     lancamentos: lancamentosDaFatura(db, f.id),
+    lancamentosArquivados: lancamentosArquivadosDaFatura(db, f.id),
   }
 })

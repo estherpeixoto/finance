@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { compra as compraTable } from '../server/db/schema'
+import { arquivarCompra } from '../server/utils/compra'
 import { criarDivisao, divisoesDaParcela } from '../server/utils/divisao'
 import { lancamentosDaFatura, obterFaturaDoVencimento, totalFatura } from '../server/utils/fatura'
 import { parseNubank } from '../server/utils/importadores/nubank'
@@ -96,5 +97,31 @@ describe('importarLancamentos', () => {
     // E o lançamento continua mostrando o a receber.
     const economartDepois = lancamentosDaFatura(db, fatura.id).find(l => l.descricao === 'Economart')!
     expect(economartDepois.aReceberCentavos).toBe(10000)
+  })
+
+  it('reimportar não ressuscita um lançamento arquivado', () => {
+    const db = criarDbDeTeste()
+    const cartao = inserirCartao(db, { nome: 'Nubank', diaFechamento: 3, diaVencimento: 14 })
+    importar(db, cartao.id)
+
+    const fatura = obterFaturaDoVencimento(db, cartao.id, '2027-01-14')
+    const alvo = db
+      .select()
+      .from(compraTable)
+      .where(eq(compraTable.tituloOriginal, 'Loja do Elton - Parcela 5/5'))
+      .get()!
+    arquivarCompra(db, alvo.id, true)
+
+    const totalComArquivado = totalFatura(db, fatura.id)
+    expect(totalComArquivado).toBe(29353 + 6457) // 80000 do arquivado fora do total
+
+    // A chave de deduplicação permanece, então reimportar pula a linha arquivada.
+    const segunda = importar(db, cartao.id)
+    expect(segunda).toEqual({ importados: 0, duplicados: 3 })
+
+    const depois = db.select().from(compraTable).where(eq(compraTable.id, alvo.id)).get()!
+    expect(depois.arquivadaEm).not.toBeNull() // continua arquivado
+    expect(totalFatura(db, fatura.id)).toBe(totalComArquivado) // segue fora do total
+    expect(lancamentosDaFatura(db, fatura.id)).toHaveLength(2) // só os ativos
   })
 })

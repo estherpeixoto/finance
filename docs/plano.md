@@ -62,3 +62,10 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] `lancamentosDaFatura` devolve `aReceberCentavos`/`divididoCentavos` por linha
 - [x] Telas: `/lancamentos/[parcelaId]/dividir`, `/pessoas`, selo + botão dividir na fatura
 - [x] Divisão sobrevive à reimportação do CSV (teste)
+
+## Fase 11 — Arquivar lançamento (soft delete)
+- [x] Coluna `compra.arquivada_em` (nullable) + migration `0003`
+- [x] `arquivarCompra` + excluir arquivadas de `totalFatura`, `limiteDisponivel`, `lancamentosDaFatura`, `ultimosLancamentos`, `totaisPorPessoa`; nova `lancamentosArquivadosDaFatura`
+- [x] API: `PUT /api/compras/[id]/arquivamento`; detalhe da fatura devolve `lancamentosArquivados`
+- [x] Tela: ação arquivar por linha + seção "Arquivados" (recolhível, com desarquivar)
+- [x] Arquivado não ressuscita na reimportação do CSV (teste) + caso do estorno negativo

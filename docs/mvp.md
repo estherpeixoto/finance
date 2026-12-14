@@ -45,6 +45,9 @@ O maior risco é o atrito de entrada. Lançar uma compra tem que levar 2–3 toq
 - **Divisão de despesas** (Fase 10): dividir uma linha da fatura com pessoas (cadastro
   reutilizável), controlar quem deve e quem pagou. É um "a receber" — não altera a fatura
   nem o limite — e sobrevive à reimportação do CSV.
+- **Arquivar lançamento** (Fase 11): soft delete de uma dívida — sai do total da fatura e do
+  limite, vai para uma seção "Arquivados" e não volta na reimportação do CSV. Resolve o
+  estorno negativo ("pagamento recebido") do Nubank que negativava a fatura.
 
 ## Fora do MVP
 

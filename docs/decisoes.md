@@ -61,3 +61,6 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-13 | Soma das divisões ≤ valor da parcela (validado); recebido derivado de `recebido_em` | Impede dividir mais que a linha; pagamento é a única ação manual, como na fatura |
 | 2026-12-13 | "Dividir igualmente" via `ratear` no servidor (resto na 1ª); opção de incluir minha parte | Cálculo de dinheiro numa função única testada; a sobra fica comigo quando entro no rateio |
 | 2026-12-13 | Divisão sobrevive à reimportação (anexa à parcela, não recriada no dedup) | Mantém a exigência de não perder a importação; `editarCompra` manual recria parcela e limpa |
+| 2026-12-14 | Excluir dívida = soft delete via `compra.arquivada_em` (nullable), não DELETE | Preserva a `importacao_chave`: reimportar o CSV não ressuscita; status derivado como `paga_em`/`recebido_em` |
+| 2026-12-14 | Arquiva-se a `compra` inteira, não a parcela isolada | Importado é 1 compra = 1 linha; numa parcelada manual "excluir a dívida" esconde todas as parcelas |
+| 2026-12-14 | Arquivada sai de `totalFatura`/`limiteDisponivel`/lançamentos ativos/`totaisPorPessoa` | Corrige o estorno negativo do Nubank ("pagamento recebido") que entrava na fatura e negativava o total |

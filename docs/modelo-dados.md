@@ -42,6 +42,7 @@ Uma compra é o que o usuário digitou. À vista = 1 parcela.
 | origem | text, null | banco da importação (ex.: `nubank`); null = lançada à mão |
 | titulo_original | text, null | texto imutável vindo do CSV — o vínculo de deduplicação |
 | importacao_chave | text, null, **único** | `origem\|titulo_original\|valor\|data`; null = manual |
+| arquivada_em | text, null | null = ativa; preenchida (`YYYY-MM-DD`) = arquivada (soft delete) |
 | criado_em | text | |
 
 Deduplicação da importação: `importacao_chave` é UNIQUE e o insert usa `onConflictDoNothing`,
@@ -120,14 +121,24 @@ A fatura do mesmo cartão com o `mes_referencia` seguinte; se não existir, cria
 4. Tudo numa transação.
 
 ### Total da fatura
-Soma de `parcela.valor_centavos` da fatura.
+Soma de `parcela.valor_centavos` da fatura, **só de compras ativas** (`arquivada_em is null`).
 
 ### Limite disponível
 `limite_centavos − soma das parcelas em faturas do cartão com paga_em = null`
-(inclui fechadas não pagas, a aberta e as futuras).
+(inclui fechadas não pagas, a aberta e as futuras), **ignorando compras arquivadas**.
 
 ### Excluir compra
 Remove a compra e todas as parcelas. Faturas vazias permanecem (inofensivo).
+
+### Arquivar compra (soft delete) (v2)
+"Excluir uma dívida" sem perder a linha: grava `compra.arquivada_em = hoje` (SP); desarquivar
+grava `null`. Status derivado, ação manual única — como `paga_em` / `recebido_em`.
+- **Arquiva-se a compra inteira** (não a parcela): some do total da fatura, do limite, dos
+  lançamentos ativos e do "a receber" por pessoa. A seção "Arquivados" da fatura a mostra à parte.
+- A linha e a `importacao_chave` permanecem → **reimportar o CSV não ressuscita** a compra
+  (o `onConflictDoNothing` pula; conta como duplicado).
+- Caso motivador: o Nubank lança "pagamento recebido" como estorno **negativo** que entra na
+  fatura e negativa o total; arquivar essa linha restaura o total correto.
 
 ### Divisão de despesas (v2)
 Dividir uma **linha da fatura (parcela)** com pessoas, para controlar quem deve e quem pagou.
