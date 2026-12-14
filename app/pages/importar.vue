@@ -11,6 +11,7 @@ interface Cartao {
 interface Banco {
   id: string
   nome: string
+  binario: boolean
 }
 
 interface ResultadoImport {
@@ -18,6 +19,7 @@ interface ResultadoImport {
   duplicados: number
   ignoradas: number
   total: number
+  vencimento: string
 }
 
 const { data: cartoes } = await useFetch<Cartao[]>('/api/cartoes', { default: () => [] })
@@ -36,12 +38,26 @@ const erro = ref<string | null>(null)
 const enviando = ref(false)
 const resultado = ref<ResultadoImport | null>(null)
 
+const bancoAtual = computed(() => bancos.value.find(b => b.id === origem.value) ?? null)
+const ehBinario = computed(() => bancoAtual.value?.binario ?? false)
+
 const podeImportar = computed(() =>
   origem.value !== ''
   && cartaoId.value != null
-  && /^\d{4}-\d{2}-\d{2}$/.test(vencimento.value)
-  && conteudo.value.trim().length > 0,
+  && conteudo.value.trim().length > 0
+  // CSV precisa do vencimento no formulário; xlsx (binário) detecta do próprio arquivo.
+  && (ehBinario.value || /^\d{4}-\d{2}-\d{2}$/.test(vencimento.value)),
 )
+
+/** Lê o arquivo binário como base64 (sem o prefixo data:). */
+function lerBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).split(',')[1] ?? '')
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(file)
+  })
+}
 
 async function aoEscolherArquivo(e: Event) {
   erro.value = null
@@ -51,17 +67,30 @@ async function aoEscolherArquivo(e: Event) {
   if (!file) return
 
   nomeArquivo.value = file.name
-  conteudo.value = await file.text()
-  // Prévia leve: linhas não vazias menos o cabeçalho.
-  const naoVazias = conteudo.value.split(/\r?\n/).filter(l => l.trim()).length
-  linhasPrevia.value = Math.max(0, naoVazias - 1)
+
+  // Pré-seleciona o banco pelo começo do nome do arquivo (antes de ler, para saber o formato).
+  const banco = bancos.value.find(b => file.name.toLowerCase().startsWith(b.id))
+  if (banco) origem.value = banco.id
+
+  if (ehBinario.value) {
+    conteudo.value = await lerBase64(file)
+    linhasPrevia.value = 0 // xlsx: sem prévia por linhas
+  }
+  else {
+    conteudo.value = await file.text()
+    const naoVazias = conteudo.value.split(/\r?\n/).filter(l => l.trim()).length
+    linhasPrevia.value = Math.max(0, naoVazias - 1)
+  }
 
   // Pré-preenche o vencimento a partir do nome do arquivo (ex.: Nubank_2027-01-14.csv).
   const m = file.name.match(/(\d{4}-\d{2}-\d{2})/)
   if (m) vencimento.value = m[1]!
-  // Pré-seleciona o banco pelo começo do nome do arquivo.
-  const banco = bancos.value.find(b => file.name.toLowerCase().startsWith(b.id))
-  if (banco) origem.value = banco.id
+}
+
+// "2027-01-10" → "10/01/2027" (fatiamento, sem fuso).
+function dataBR(iso: string): string {
+  const [ano, mes, dia] = iso.split('-')
+  return `${dia}/${mes}/${ano}`
 }
 
 async function importar() {
@@ -138,17 +167,27 @@ async function importar() {
       </div>
 
       <div class="campo">
-        <label for="arquivo">Arquivo CSV</label>
-        <input id="arquivo" type="file" accept=".csv,text/csv" class="input-file" @change="aoEscolherArquivo">
+        <label for="arquivo">{{ ehBinario ? 'Arquivo (.xlsx)' : 'Arquivo CSV' }}</label>
+        <input
+          id="arquivo"
+          type="file"
+          :accept="ehBinario ? '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : '.csv,text/csv'"
+          class="input-file"
+          @change="aoEscolherArquivo"
+        >
         <span v-if="nomeArquivo" class="arquivo-info">
-          {{ nomeArquivo }} · ~{{ linhasPrevia }} lançamentos
+          {{ nomeArquivo }}<template v-if="!ehBinario"> · ~{{ linhasPrevia }} lançamentos</template>
         </span>
       </div>
 
       <div class="campo">
-        <label for="venc">Vencimento da fatura</label>
+        <label for="venc">Vencimento da fatura{{ ehBinario ? ' (opcional)' : '' }}</label>
         <input id="venc" v-model="vencimento" type="date" class="input">
-        <span class="dica">Define em qual fatura os lançamentos entram.</span>
+        <span class="dica">
+          {{ ehBinario
+            ? 'O Itaú já traz o vencimento na planilha. Preencha só para forçar outra fatura.'
+            : 'Define em qual fatura os lançamentos entram.' }}
+        </span>
       </div>
 
       <button type="submit" class="botao" :disabled="!podeImportar || enviando">
@@ -161,6 +200,9 @@ async function importar() {
         </p>
         <p v-if="resultado.ignoradas" class="resultado-nota">
           {{ resultado.ignoradas }} linha(s) ignorada(s) (total/cabeçalho).
+        </p>
+        <p class="resultado-nota">
+          Fatura de vencimento {{ dataBR(resultado.vencimento) }}.
         </p>
         <NuxtLink to="/faturas" class="botao botao-ver">
           Ver fatura

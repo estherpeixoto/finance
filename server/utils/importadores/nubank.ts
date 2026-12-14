@@ -5,20 +5,9 @@
 // O título pode trazer o sufixo "- Parcela k/n" (nem toda linha terá).
 // Linhas em branco, o cabeçalho e linhas sem as 3 colunas válidas (ex.: a última
 // linha, que é um total somado à mão) são ignoradas.
+import type { LinhaImportada, ResultadoParse } from './tipos'
 
-export interface LinhaImportada {
-  tituloOriginal: string // texto imutável do extrato (o vínculo de deduplicação)
-  tituloBase: string // título sem o sufixo "- Parcela k/n" (nome fantasia inicial)
-  dataCompra: string // YYYY-MM-DD
-  valorCentavos: number
-  parcelaAtual: number
-  parcelaTotal: number
-}
-
-export interface ResultadoParse {
-  linhas: LinhaImportada[]
-  ignoradas: number
-}
+export type { LinhaImportada, ResultadoParse } from './tipos'
 
 /** "293,53" → 29353; "1.234,56" → 123456. Matemática inteira (sem float). */
 export function parseValorBR(texto: string): number | null {

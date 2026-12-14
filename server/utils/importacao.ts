@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import * as schema from '../db/schema'
 import { obterFaturaDoVencimento } from './fatura'
-import type { LinhaImportada } from './importadores/nubank'
+import type { LinhaImportada } from './importadores/tipos'
 
 type Db = BetterSQLite3Database<typeof schema>
 

@@ -4,7 +4,8 @@ import { cartao } from '../../db/schema'
 import { obterImportador } from '../../utils/importadores'
 import { importarLancamentos } from '../../utils/importacao'
 
-// Importa um CSV de fatura para um cartão. Idempotente (não duplica reimportações).
+// Importa uma fatura (CSV ou xlsx) para um cartão. Idempotente (não reimporta duplicados).
+// O vencimento define a fatura-alvo: vem do corpo ou, se o arquivo o traz (Itaú), dele.
 export default defineEventHandler(async (event) => {
   const corpo = await readBody(event) as Record<string, unknown> | null
   if (typeof corpo !== 'object' || corpo === null) {
@@ -22,11 +23,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Cartão é obrigatório' })
   }
 
-  const vencimento = typeof corpo.vencimento === 'string' ? corpo.vencimento : ''
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento)) {
-    throw createError({ statusCode: 400, statusMessage: 'Vencimento deve ser YYYY-MM-DD' })
-  }
-
   const conteudo = typeof corpo.conteudo === 'string' ? corpo.conteudo : ''
   if (!conteudo.trim()) {
     throw createError({ statusCode: 400, statusMessage: 'Arquivo vazio' })
@@ -37,11 +33,25 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Cartão não encontrado' })
   }
 
-  const { linhas, ignoradas } = importador.parse(conteudo)
+  let linhas, ignoradas, vencimentoDetectado
+  try {
+    ({ linhas, ignoradas, vencimentoDetectado } = importador.parse(conteudo))
+  }
+  catch (e) {
+    const msg = e instanceof Error ? e.message : 'Não foi possível ler o arquivo'
+    throw createError({ statusCode: 400, statusMessage: msg })
+  }
   if (!linhas.length) {
     throw createError({ statusCode: 400, statusMessage: 'Nenhum lançamento reconhecido no arquivo' })
   }
 
+  // Vencimento: o informado tem prioridade; senão, o detectado no arquivo.
+  const vencimentoCorpo = typeof corpo.vencimento === 'string' ? corpo.vencimento.trim() : ''
+  const vencimento = vencimentoCorpo || vencimentoDetectado || ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento)) {
+    throw createError({ statusCode: 400, statusMessage: 'Vencimento deve ser YYYY-MM-DD' })
+  }
+
   const { importados, duplicados } = importarLancamentos(db, { cartaoId, vencimento, origem, linhas })
-  return { importados, duplicados, ignoradas, total: linhas.length }
+  return { importados, duplicados, ignoradas, total: linhas.length, vencimento }
 })
