@@ -64,3 +64,7 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-14 | Excluir dívida = soft delete via `compra.arquivada_em` (nullable), não DELETE | Preserva a `importacao_chave`: reimportar o CSV não ressuscita; status derivado como `paga_em`/`recebido_em` |
 | 2026-12-14 | Arquiva-se a `compra` inteira, não a parcela isolada | Importado é 1 compra = 1 linha; numa parcelada manual "excluir a dívida" esconde todas as parcelas |
 | 2026-12-14 | Arquivada sai de `totalFatura`/`limiteDisponivel`/lançamentos ativos/`totaisPorPessoa` | Corrige o estorno negativo do Nubank ("pagamento recebido") que entrava na fatura e negativava o total |
+| 2026-12-14 | Importação do Itaú por xlsx; `fflate` (nova dep, aprovada) p/ descompactar + parse de XML próprio | Evita lib pesada de planilha; o SheetJS não está no registro npm. Parser próprio por banco, pequeno e testável |
+| 2026-12-14 | Tipos de importação em `importadores/tipos.ts`; `Importador.binario` marca xlsx | Itaú não depende do Nubank; cliente lê base64 p/ binário e texto p/ CSV |
+| 2026-12-14 | Itaú: vencimento detectado na planilha; corpo tem prioridade, senão o detectado | Planilha traz o vencimento (ao contrário do Nubank); menos atrito, sem exigir digitação |
+| 2026-12-14 | Valor do xlsx em centavos inteiros (string decimal; fallback arredonda float) | Mantém a regra "dinheiro inteiro"; o `<v>` do Excel às vezes é float cru |

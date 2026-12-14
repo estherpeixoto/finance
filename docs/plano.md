@@ -69,3 +69,11 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] API: `PUT /api/compras/[id]/arquivamento`; detalhe da fatura devolve `lancamentosArquivados`
 - [x] Tela: ação arquivar por linha + seção "Arquivados" (recolhível, com desarquivar)
 - [x] Arquivado não ressuscita na reimportação do CSV (teste) + caso do estorno negativo
+
+## Fase 12 — Importação do Itaú (planilha xlsx)
+- [x] `fflate` para descompactar o xlsx; tipos compartilhados em `importadores/tipos.ts`
+- [x] Parser `itau.ts` (puro/testável): sharedStrings + sheet, data-serial do Excel, coluna de
+  parcela, valor decimal em centavos, vencimento detectado da planilha + fixture + testes
+- [x] Registro com `binario: true`; `/api/importadores` expõe `binario`; a API resolve o
+  vencimento (corpo ou detectado) e devolve o usado
+- [x] Tela: lê base64 para bancos binários, vencimento opcional no Itaú, mostra o vencimento

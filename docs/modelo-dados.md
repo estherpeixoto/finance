@@ -155,12 +155,21 @@ Dividir uma **linha da fatura (parcela)** com pessoas, para controlar quem deve 
   parcelas e, por cascade, limpa as divisões daquela compra — itens importados usam o
   endpoint de renomear (não recriam parcela) e não são afetados.
 
-### Importação de fatura por CSV (v2)
-Um parser por banco em `server/utils/importadores/` (hoje só Nubank). Cada linha do extrato
-= **um lançamento** (1 `compra` + 1 `parcela`): o banco já fatiou as parcelas, então
+### Importação de fatura (v2)
+Um parser por banco em `server/utils/importadores/` (Nubank CSV, Itaú xlsx). Cada linha do
+extrato = **um lançamento** (1 `compra` + 1 `parcela`): o banco já fatiou as parcelas, então
 importamos só a parcela que caiu nesta fatura (sem reconstruir a compra inteira).
 - A fatura-alvo vem do **vencimento do extrato** (não da data das linhas); find-or-create do
-  mês. No Nubank, o vencimento é pré-preenchido pelo nome do arquivo (`..._YYYY-MM-DD.csv`).
-- `descricao` = título-base (sem o sufixo `- Parcela k/n`); `num_parcelas` = n;
-  `parcela.numero` = k; `categoria_id` = "Outros".
+  mês. No Nubank, o vencimento é pré-preenchido pelo nome do arquivo (`..._YYYY-MM-DD.csv`);
+  no Itaú, é **detectado na própria planilha** (célula sob "Vencimento").
+- `descricao` = título-base; `num_parcelas` = n; `parcela.numero` = k; `categoria_id` = "Outros".
 - A linha final de total somada à mão e linhas em branco são ignoradas.
+
+**Nubank (CSV):** `date,title,amount`; parcela no sufixo do título (`- Parcela k/n`); valor
+`"293,53"`. O cliente envia o conteúdo como texto.
+
+**Itaú (xlsx):** a planilha é um zip; descompactamos com `fflate` e lemos `sharedStrings.xml`
++ `sheet1.xml`. Uma linha é transação quando tem data (serial do Excel em B), descrição (C) e
+valor numérico (E); parcela vem em coluna própria (`Parcela k de n` em D). O cliente envia o
+arquivo em **base64** (`importador.binario = true`); `parse` decodifica. Valor convertido em
+centavos inteiros; negativo = pagamento/estorno (arquivável, ver Fase 11).
