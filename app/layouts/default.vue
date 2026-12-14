@@ -42,7 +42,9 @@
 
 .conteudo {
   flex-grow: 1;
-  padding: 24px 20px calc(var(--altura-nav) + 20px);
+  /* Fundo reserva a nav + a altura do FAB (56px) + folga, para o FAB flutuante
+     nunca cobrir a última linha de conteúdo. */
+  padding: 24px 20px calc(var(--altura-nav) + 88px);
   display: flex;
   flex-direction: column;
   gap: 16px;
