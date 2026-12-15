@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'cheio' })
-useHead({ title: 'Importar fatura — Minhas Finanças' })
+useHead({ title: 'Conciliação — Minhas Finanças' })
 
 interface Cartao {
   id: number
@@ -31,6 +31,7 @@ if (cartoes.value.length && !cartoes.value.some(c => c.id === cartaoId.value)) {
 
 const origem = ref<string>(bancos.value[0]?.id ?? '')
 const vencimento = ref('')
+const arquivo = ref<File | null>(null)
 const nomeArquivo = ref('')
 const conteudo = ref('')
 const linhasPrevia = ref(0)
@@ -59,19 +60,10 @@ function lerBase64(file: File): Promise<string> {
   })
 }
 
-async function aoEscolherArquivo(e: Event) {
-  erro.value = null
-  resultado.value = null
-  const input = e.target as HTMLInputElement
-  const file = input.files?.[0]
+/** Lê o arquivo escolhido no formato do banco atual: base64 (xlsx) ou texto (CSV). */
+async function lerArquivo() {
+  const file = arquivo.value
   if (!file) return
-
-  nomeArquivo.value = file.name
-
-  // Pré-seleciona o banco pelo começo do nome do arquivo (antes de ler, para saber o formato).
-  const banco = bancos.value.find(b => file.name.toLowerCase().startsWith(b.id))
-  if (banco) origem.value = banco.id
-
   if (ehBinario.value) {
     conteudo.value = await lerBase64(file)
     linhasPrevia.value = 0 // xlsx: sem prévia por linhas
@@ -81,11 +73,36 @@ async function aoEscolherArquivo(e: Event) {
     const naoVazias = conteudo.value.split(/\r?\n/).filter(l => l.trim()).length
     linhasPrevia.value = Math.max(0, naoVazias - 1)
   }
+}
+
+async function aoEscolherArquivo(e: Event) {
+  erro.value = null
+  resultado.value = null
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+
+  arquivo.value = file
+  nomeArquivo.value = file.name
+  const nome = file.name.toLowerCase()
+
+  // Pré-seleciona o banco pelo começo do nome do arquivo; senão, pela extensão
+  // (xlsx → primeiro banco binário, csv → primeiro banco de texto).
+  const banco = bancos.value.find(b => nome.startsWith(b.id))
+    ?? (nome.endsWith('.xlsx') !== ehBinario.value
+      ? bancos.value.find(b => b.binario === nome.endsWith('.xlsx'))
+      : undefined)
+  if (banco) origem.value = banco.id
+
+  await lerArquivo()
 
   // Pré-preenche o vencimento a partir do nome do arquivo (ex.: Nubank_2027-01-14.csv).
   const m = file.name.match(/(\d{4}-\d{2}-\d{2})/)
   if (m) vencimento.value = m[1]!
 }
+
+// Trocar o banco depois de escolher o arquivo relê no formato certo.
+watch(origem, () => lerArquivo())
 
 // "2027-01-10" → "10/01/2027" (fatiamento, sem fuso).
 function dataBR(iso: string): string {
@@ -126,7 +143,7 @@ async function importar() {
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </NuxtLink>
       <h1 class="titulo">
-        Importar fatura
+        Conciliação
       </h1>
       <span class="espacador" />
     </header>
@@ -167,11 +184,11 @@ async function importar() {
       </div>
 
       <div class="campo">
-        <label for="arquivo">{{ ehBinario ? 'Arquivo (.xlsx)' : 'Arquivo CSV' }}</label>
+        <label for="arquivo">Arquivo (CSV ou .xlsx)</label>
         <input
           id="arquivo"
           type="file"
-          :accept="ehBinario ? '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : '.csv,text/csv'"
+          accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           class="input-file"
           @change="aoEscolherArquivo"
         >
