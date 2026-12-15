@@ -157,48 +157,7 @@ function metaLancamento(l: Lancamento): string {
   return l.numParcelas > 1 ? `${l.categoria} · ${l.numero}/${l.numParcelas}` : l.categoria
 }
 
-// Arquivamento (soft delete): tira a linha do total da fatura e a manda para a
-// seção "Arquivados". Desarquivar reverte. A dívida continua fora da reimportação.
 const mostrarArquivados = ref(false)
-
-async function arquivar(l: Lancamento, arquivar: boolean) {
-  erro.value = null
-  try {
-    await $fetch(`/api/compras/${l.compraId}/arquivamento`, { method: 'PUT', body: { arquivar } })
-    await recarregar()
-  }
-  catch (e: unknown) {
-    erro.value = mensagemErro(e, 'Não foi possível arquivar o lançamento.')
-  }
-}
-
-// Edição do nome "fantasia" de um lançamento (mantém o título original/vínculo).
-const editandoNomeId = ref<number | null>(null)
-const nomeEditado = ref('')
-const salvandoNome = ref(false)
-
-function abrirEdicaoNome(l: Lancamento) {
-  editandoNomeId.value = l.compraId
-  nomeEditado.value = l.descricao
-}
-
-async function salvarNome(l: Lancamento) {
-  const nome = nomeEditado.value.trim()
-  if (!nome) return
-  salvandoNome.value = true
-  erro.value = null
-  try {
-    await $fetch(`/api/compras/${l.compraId}/nome`, { method: 'PUT', body: { descricao: nome } })
-    editandoNomeId.value = null
-    if (faturaId.value != null) await carregarDetalhe(faturaId.value)
-  }
-  catch (e: unknown) {
-    erro.value = mensagemErro(e, 'Não foi possível renomear o lançamento.')
-  }
-  finally {
-    salvandoNome.value = false
-  }
-}
 </script>
 
 <template>
@@ -209,7 +168,7 @@ async function salvarNome(l: Lancamento) {
       </h1>
       <NuxtLink v-if="cartoes.length" to="/importar" class="importar-link">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M5 21h14" /></svg>
-        Importar CSV
+        Importar
       </NuxtLink>
     </div>
 
@@ -255,126 +214,108 @@ async function salvarNome(l: Lancamento) {
         {{ erro }}
       </p>
 
-      <div v-if="detalhe" class="card">
-        <div class="card-topo">
-          <span class="card-rotulo">Fatura de {{ nomeMes(detalhe.mesReferencia) }}</span>
-          <span class="badge" :class="`badge-${detalhe.status}`">{{ ROTULO_STATUS[detalhe.status] }}</span>
-        </div>
-
-        <span class="total num">{{ formatarBRL(detalhe.totalCentavos) }}</span>
-
-        <div v-if="!editandoDatas" class="datas">
-          <span>{{ detalhe.status === 'aberta' ? 'Fecha em' : 'Fechou em' }} <strong>{{ dataCurta(detalhe.dataFechamento) }}</strong></span>
-          <span>Vence em <strong>{{ dataCurta(detalhe.dataVencimento) }}</strong></span>
-          <button type="button" class="link-acao" @click="abrirEdicaoDatas">
-            Editar datas
-          </button>
-        </div>
-
-        <form v-else class="form-datas" @submit.prevent="salvarDatas">
-          <div class="dois">
-            <div class="campo">
-              <label for="fech">Fechamento</label>
-              <input id="fech" v-model="dataFechamento" type="date" class="input">
-            </div>
-            <div class="campo">
-              <label for="venc">Vencimento</label>
-              <input id="venc" v-model="dataVencimento" type="date" class="input">
-            </div>
+      <div v-if="detalhe" class="conteudo-fatura">
+        <div class="card">
+          <div class="card-topo">
+            <span class="card-rotulo">Fatura de {{ nomeMes(detalhe.mesReferencia) }}</span>
+            <span class="badge" :class="`badge-${detalhe.status}`">{{ ROTULO_STATUS[detalhe.status] }}</span>
           </div>
-          <div class="acoes">
-            <button type="button" class="botao botao-secundario" @click="editandoDatas = false">
-              Cancelar
-            </button>
-            <button type="submit" class="botao" :disabled="salvandoDatas">
-              Salvar datas
+
+          <span class="total num">{{ formatarBRL(detalhe.totalCentavos) }}</span>
+
+          <div v-if="!editandoDatas" class="datas">
+            <span>{{ detalhe.status === 'aberta' ? 'Fecha em' : 'Fechou em' }} <strong>{{ dataCurta(detalhe.dataFechamento) }}</strong></span>
+            <span>Vence em <strong>{{ dataCurta(detalhe.dataVencimento) }}</strong></span>
+            <button type="button" class="link-acao" @click="abrirEdicaoDatas">
+              Editar datas
             </button>
           </div>
-        </form>
 
-        <button
-          v-if="detalhe.status !== 'paga'"
-          type="button"
-          class="botao botao-pagar"
-          @click="definirPagamento(true)"
-        >
-          Marcar como paga
-        </button>
-        <div v-else class="pago">
-          <span>Paga em {{ dataCurta(detalhe.pagaEm!) }}</span>
-          <button type="button" class="link-acao" @click="definirPagamento(false)">
-            Desfazer
-          </button>
-        </div>
-      </div>
-
-      <div v-if="detalhe && detalhe.lancamentos.length" class="lista-card">
-        <div v-for="l in detalhe.lancamentos" :key="l.parcelaId" class="lancamento">
-          <form v-if="editandoNomeId === l.compraId" class="editar-nome" @submit.prevent="salvarNome(l)">
-            <input v-model="nomeEditado" class="input" aria-label="Nome do lançamento">
-            <div class="editar-acoes">
-              <button type="button" class="link-acao" @click="editandoNomeId = null">
+          <form v-else class="form-datas" @submit.prevent="salvarDatas">
+            <div class="dois">
+              <div class="campo">
+                <label for="fech">Fechamento</label>
+                <input id="fech" v-model="dataFechamento" type="date" class="input">
+              </div>
+              <div class="campo">
+                <label for="venc">Vencimento</label>
+                <input id="venc" v-model="dataVencimento" type="date" class="input">
+              </div>
+            </div>
+            <div class="acoes">
+              <button type="button" class="botao botao-secundario" @click="editandoDatas = false">
                 Cancelar
               </button>
-              <button type="submit" class="link-acao forte" :disabled="salvandoNome">
-                Salvar
+              <button type="submit" class="botao" :disabled="salvandoDatas">
+                Salvar datas
               </button>
             </div>
-            <span v-if="l.tituloOriginal" class="lancamento-origem">Original: {{ l.tituloOriginal }}</span>
           </form>
 
-          <template v-else>
-            <div class="lancamento-textos">
-              <span class="lancamento-desc">{{ l.descricao }}</span>
-              <span class="lancamento-meta">{{ metaLancamento(l) }}</span>
-              <span v-if="l.tituloOriginal" class="lancamento-origem">{{ l.tituloOriginal }}</span>
-              <span v-if="l.divididoCentavos > 0" class="selo-divisao">
-                {{ l.aReceberCentavos > 0 ? `A receber ${formatarBRL(l.aReceberCentavos)}` : 'Recebido' }}
-              </span>
-            </div>
-            <div class="lancamento-direita">
-              <span class="lancamento-valor num">{{ formatarBRL(l.valorCentavos) }}</span>
-              <NuxtLink
-                :to="`/lancamentos/${l.parcelaId}/dividir`"
-                class="editar-botao"
-                :class="{ ativo: l.divididoCentavos > 0 }"
-                :aria-label="`Dividir ${l.descricao}`"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>
-              </NuxtLink>
-              <button type="button" class="editar-botao" :aria-label="`Editar nome de ${l.descricao}`" @click="abrirEdicaoNome(l)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
-              </button>
-              <button type="button" class="editar-botao" :aria-label="`Arquivar ${l.descricao}`" @click="arquivar(l, true)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8M1 3h22v5H1zM10 12h4" /></svg>
-              </button>
-            </div>
-          </template>
+          <button
+            v-if="detalhe.status !== 'paga'"
+            type="button"
+            class="botao botao-pagar"
+            @click="definirPagamento(true)"
+          >
+            Marcar como paga
+          </button>
+          <div v-else class="pago">
+            <span>Paga em {{ dataCurta(detalhe.pagaEm!) }}</span>
+            <button type="button" class="link-acao" @click="definirPagamento(false)">
+              Desfazer
+            </button>
+          </div>
         </div>
-      </div>
-      <p v-else-if="detalhe" class="vazio">
-        Nenhum lançamento nesta fatura.
-      </p>
 
-      <div v-if="detalhe && detalhe.lancamentosArquivados.length" class="arquivados">
-        <button type="button" class="arquivados-topo" :aria-expanded="mostrarArquivados" @click="mostrarArquivados = !mostrarArquivados">
-          <svg class="chevron" :class="{ aberto: mostrarArquivados }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
-          <span>Arquivados</span>
-          <span class="arquivados-contador">{{ detalhe.lancamentosArquivados.length }}</span>
-        </button>
+        <div class="coluna-lancamentos">
+          <div v-if="detalhe.lancamentos.length" class="lista-card">
+            <NuxtLink
+              v-for="l in detalhe.lancamentos"
+              :key="l.parcelaId"
+              :to="`/lancamentos/${l.parcelaId}`"
+              class="lancamento"
+            >
+              <div class="lancamento-textos">
+                <span class="lancamento-desc">{{ l.descricao }}</span>
+                <span class="lancamento-meta">{{ metaLancamento(l) }}</span>
+                <span v-if="l.divididoCentavos > 0" class="selo-divisao">
+                  {{ l.aReceberCentavos > 0 ? `A receber ${formatarBRL(l.aReceberCentavos)}` : 'Recebido' }}
+                </span>
+              </div>
+              <div class="lancamento-direita">
+                <span class="lancamento-valor num">{{ formatarBRL(l.valorCentavos) }}</span>
+                <svg class="chevron-linha" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+              </div>
+            </NuxtLink>
+          </div>
+          <p v-else class="vazio">
+            Nenhum lançamento nesta fatura.
+          </p>
 
-        <div v-show="mostrarArquivados" class="lista-card lista-arquivados">
-          <div v-for="l in detalhe.lancamentosArquivados" :key="l.parcelaId" class="lancamento">
-            <div class="lancamento-textos">
-              <span class="lancamento-desc">{{ l.descricao }}</span>
-              <span class="lancamento-meta">{{ metaLancamento(l) }}</span>
-              <span v-if="l.tituloOriginal" class="lancamento-origem">{{ l.tituloOriginal }}</span>
-            </div>
-            <div class="lancamento-direita">
-              <span class="lancamento-valor num">{{ formatarBRL(l.valorCentavos) }}</span>
-              <button type="button" class="link-acao forte" @click="arquivar(l, false)">
-                Desarquivar
-              </button>
+          <div v-if="detalhe.lancamentosArquivados.length" class="arquivados">
+            <button type="button" class="arquivados-topo" :aria-expanded="mostrarArquivados" @click="mostrarArquivados = !mostrarArquivados">
+              <svg class="chevron" :class="{ aberto: mostrarArquivados }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+              <span>Arquivados</span>
+              <span class="arquivados-contador">{{ detalhe.lancamentosArquivados.length }}</span>
+            </button>
+
+            <div v-show="mostrarArquivados" class="lista-card lista-arquivados">
+              <NuxtLink
+                v-for="l in detalhe.lancamentosArquivados"
+                :key="l.parcelaId"
+                :to="`/lancamentos/${l.parcelaId}`"
+                class="lancamento"
+              >
+                <div class="lancamento-textos">
+                  <span class="lancamento-desc">{{ l.descricao }}</span>
+                  <span class="lancamento-meta">{{ metaLancamento(l) }}</span>
+                </div>
+                <div class="lancamento-direita">
+                  <span class="lancamento-valor num">{{ formatarBRL(l.valorCentavos) }}</span>
+                  <svg class="chevron-linha" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+                </div>
+              </NuxtLink>
             </div>
           </div>
         </div>
@@ -407,7 +348,7 @@ async function salvarNome(l: Lancamento) {
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-  color: var(--acento);
+  color: var(--acento-texto);
   white-space: nowrap;
 }
 
@@ -417,7 +358,7 @@ async function salvarNome(l: Lancamento) {
   font-size: 14px;
 }
 .link {
-  color: var(--acento);
+  color: var(--acento-texto);
   font-weight: 600;
 }
 
@@ -433,7 +374,7 @@ async function salvarNome(l: Lancamento) {
   padding: 0 14px;
   border-radius: 18px;
   border: 1px solid var(--cor-borda-input);
-  background: #fff;
+  background: var(--cor-card);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -444,17 +385,23 @@ async function salvarNome(l: Lancamento) {
 .aba-mes.ativo {
   background: var(--cor-texto);
   border-color: var(--cor-texto);
-  color: #fff;
+  color: var(--cor-fundo);
 }
 
 .erro {
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #fdecec;
-  color: #b42318;
+  background: var(--cor-erro-bg);
+  color: var(--cor-erro-fg);
   font-size: 13px;
   font-weight: 500;
+}
+
+.conteudo-fatura {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .card {
@@ -465,11 +412,13 @@ async function salvarNome(l: Lancamento) {
   border-radius: var(--raio-form);
   background: var(--cor-card);
   border: 1px solid var(--cor-borda);
+  box-shadow: var(--sombra-card);
 }
 .card-topo {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 .card-rotulo {
   font-size: 13px;
@@ -481,18 +430,19 @@ async function salvarNome(l: Lancamento) {
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 12px;
+  white-space: nowrap;
 }
 .badge-aberta {
-  background: #ddf3ee;
-  color: #08493f;
+  background: var(--badge-aberta-bg);
+  color: var(--badge-aberta-fg);
 }
 .badge-fechada {
-  background: #fdebd8;
-  color: #8a3a06;
+  background: var(--badge-fechada-bg);
+  color: var(--badge-fechada-fg);
 }
 .badge-paga {
-  background: #e3f0e4;
-  color: #1b6b2e;
+  background: var(--badge-paga-bg);
+  color: var(--badge-paga-fg);
 }
 
 .total {
@@ -520,7 +470,7 @@ async function salvarNome(l: Lancamento) {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: var(--acento);
+  color: var(--acento-texto);
   cursor: pointer;
 }
 
@@ -555,106 +505,78 @@ async function salvarNome(l: Lancamento) {
   color: var(--cor-texto-suave);
 }
 
+.coluna-lancamentos {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 .lista-card {
   display: flex;
   flex-direction: column;
-  padding: 4px 16px;
+  padding: 6px;
   border-radius: var(--raio-card);
   background: var(--cor-card);
   border: 1px solid var(--cor-borda);
+  box-shadow: var(--sombra-card);
 }
 .lancamento {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid #eef0f3;
+  gap: 12px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: inherit;
 }
-.lancamento:last-child {
-  border-bottom: none;
+.lancamento + .lancamento {
+  border-top: 1px solid var(--cor-borda);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.lancamento:hover {
+  background: var(--cor-card-sutil);
 }
 .lancamento-textos {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 .lancamento-desc {
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .lancamento-meta {
   font-size: 12px;
   color: var(--cor-texto-suave);
-}
-.lancamento-origem {
-  font-size: 11px;
-  color: var(--cor-texto-suave);
-  opacity: 0.8;
 }
 .selo-divisao {
   align-self: flex-start;
   margin-top: 2px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--acento);
-  background: #ddf3ee;
+  color: var(--acento-suave-texto);
+  background: var(--acento-suave);
   padding: 2px 8px;
   border-radius: 10px;
 }
 .lancamento-direita {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   flex-shrink: 0;
 }
 .lancamento-valor {
   font-size: 14px;
   font-weight: 600;
 }
-.editar-botao {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: none;
-  border-radius: 8px;
-  color: var(--cor-texto-suave);
-  cursor: pointer;
-}
-.editar-botao:hover {
-  background: var(--cor-fundo);
-  color: var(--acento);
-}
-.editar-botao.ativo {
-  color: var(--acento);
-}
-
-.editar-nome {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  padding: 2px 0;
-}
-.editar-acoes {
-  display: flex;
-  justify-content: flex-end;
-  gap: 16px;
-}
-.link-acao {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--cor-texto-suave);
-  cursor: pointer;
-}
-.link-acao.forte {
-  color: var(--acento);
+.chevron-linha {
+  color: var(--cor-texto-fraco);
+  flex-shrink: 0;
 }
 
 .arquivados {
@@ -689,11 +611,26 @@ async function salvarNome(l: Lancamento) {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: var(--cor-fundo);
+  background: var(--cor-card-sutil);
+  border: 1px solid var(--cor-borda);
   font-size: 11px;
 }
 .lista-arquivados .lancamento-desc,
 .lista-arquivados .lancamento-valor {
   color: var(--cor-texto-suave);
+}
+
+/* Desktop: resumo da fatura e lançamentos lado a lado. */
+@media (min-width: 900px) {
+  .conteudo-fatura {
+    display: grid;
+    grid-template-columns: minmax(300px, 360px) 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  .card {
+    position: sticky;
+    top: 36px;
+  }
 }
 </style>

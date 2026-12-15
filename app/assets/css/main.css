@@ -1,21 +1,111 @@
-/* Tokens e base do app. Extraídos das telas de referência (Claude Design). */
+/* Tokens e base do app. Identidade verde das telas de referência (Claude Design),
+   refinada na Fase 13 com escala de espaçamento, sombra e modo escuro.
+   Regra: toda cor vem de token, para o dark mode funcionar sem tocar nas telas. */
 :root {
-  --cor-fundo: #f5f6f8;
+  color-scheme: light;
+
+  /* Superfícies */
+  --cor-fundo: #f1f4f6; /* canvas do app */
+  --cor-card: #ffffff; /* cards e campos */
+  --cor-card-sutil: #f6f8fa; /* hover / zebra / realces leves */
+  --cor-borda: #e4e8ee;
+  --cor-borda-input: #d7dce3;
+
+  /* Texto */
   --cor-texto: #14181f;
   --cor-texto-suave: #5b6472;
-  --cor-card: #ffffff;
-  --cor-borda: #e6e9ee;
-  --cor-borda-input: #dde1e7;
-  --acento: #0b6b5c;
-  --acento-escuro: #08493f;
+  --cor-texto-fraco: #8a94a3;
 
+  /* Acento (verde) */
+  --acento: #0b6b5c; /* preenchimentos e botões */
+  --acento-escuro: #08493f;
+  --acento-texto: #0b6b5c; /* links e ícones ativos */
+  --acento-suave: #ddf3ee; /* fundo de realce/selo */
+  --acento-suave-texto: #08493f;
+
+  /* Status da fatura */
+  --badge-aberta-bg: #ddf3ee;
+  --badge-aberta-fg: #08493f;
+  --badge-fechada-bg: #fdebd8;
+  --badge-fechada-fg: #8a3a06;
+  --badge-paga-bg: #e3f0e4;
+  --badge-paga-fg: #1b6b2e;
+
+  /* Erro / alerta */
+  --cor-erro-bg: #fdecec;
+  --cor-erro-fg: #b42318;
+
+  /* Cartão-herói (fatura em destaque na Home) */
+  --hero-bg: #14181f;
+  --hero-texto: #ffffff;
+  --hero-texto-suave: #c9cfd8;
+  --hero-badge-bg: #2a313c;
+  --hero-badge-fg: #9fe3d4;
+
+  /* Sombra */
+  --sombra-card: 0 1px 2px rgba(20, 24, 31, 0.04), 0 2px 10px rgba(20, 24, 31, 0.05);
+  --sombra-flutuante: 0 6px 20px rgba(8, 73, 63, 0.28);
+
+  /* Espaçamento */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+
+  /* Raios */
   --raio-card: 16px;
   --raio-form: 20px;
   --raio-input: 12px;
   --raio-botao: 14px;
 
-  --largura-app: 390px;
-  --altura-nav: 76px;
+  /* Dimensões do layout */
+  --largura-conteudo: 1040px; /* área de conteúdo no desktop */
+  --largura-coluna: 460px; /* coluna única no mobile/tablet */
+  --largura-sidebar: 240px;
+  --altura-nav: 76px; /* barra inferior (mobile) */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --cor-fundo: #0f1419;
+    --cor-card: #171d24;
+    --cor-card-sutil: #1e252e;
+    --cor-borda: #28303a;
+    --cor-borda-input: #353f4b;
+
+    --cor-texto: #e8ecf1;
+    --cor-texto-suave: #9aa4b2;
+    --cor-texto-fraco: #6c7686;
+
+    --acento: #1b8f79;
+    --acento-escuro: #14705f;
+    --acento-texto: #46c2a8;
+    --acento-suave: rgba(47, 163, 140, 0.16);
+    --acento-suave-texto: #7fd9c4;
+
+    --badge-aberta-bg: rgba(47, 163, 140, 0.18);
+    --badge-aberta-fg: #7fd9c4;
+    --badge-fechada-bg: rgba(214, 120, 38, 0.18);
+    --badge-fechada-fg: #f0b27a;
+    --badge-paga-bg: rgba(46, 160, 67, 0.18);
+    --badge-paga-fg: #86cf90;
+
+    --cor-erro-bg: rgba(229, 72, 54, 0.16);
+    --cor-erro-fg: #ff9b8f;
+
+    --hero-bg: #0d2b26;
+    --hero-texto: #eafaf5;
+    --hero-texto-suave: #9fc4ba;
+    --hero-badge-bg: rgba(255, 255, 255, 0.08);
+    --hero-badge-fg: #7fd9c4;
+
+    --sombra-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 10px rgba(0, 0, 0, 0.26);
+    --sombra-flutuante: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
 }
 
 * {
@@ -29,17 +119,17 @@ body {
 }
 
 body {
-  background: #e9ebef;
+  background: var(--cor-fundo);
   color: var(--cor-texto);
   font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 a {
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 a:hover {
-  color: var(--acento-escuro);
+  color: var(--acento);
 }
 
 .num {
@@ -50,7 +140,7 @@ a:hover {
 .campo {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s-2);
 }
 .campo label {
   font-size: 13px;
@@ -65,7 +155,7 @@ a:hover {
   font: inherit;
   font-size: 15px;
   color: var(--cor-texto);
-  background: #fff;
+  background: var(--cor-card);
   width: 100%;
 }
 .input:focus {
@@ -83,6 +173,10 @@ a:hover {
   font-weight: 700;
   color: #fff;
   cursor: pointer;
+  transition: background 0.15s ease;
+}
+.botao:hover:not(:disabled) {
+  background: var(--acento-escuro);
 }
 .botao:disabled {
   opacity: 0.5;
@@ -92,4 +186,19 @@ a:hover {
   background: transparent;
   color: var(--cor-texto-suave);
   border: 1px solid var(--cor-borda-input);
+}
+.botao-secundario:hover:not(:disabled) {
+  background: var(--cor-card-sutil);
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

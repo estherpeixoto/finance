@@ -140,74 +140,86 @@ function escolher(id: number) {
       </NuxtLink>
     </div>
 
-    <template v-else-if="resumo">
-      <NuxtLink to="/faturas" class="fatura-card">
-        <div class="fatura-topo">
-          <span class="fatura-rotulo">Fatura aberta · {{ nomeMes(resumo.faturaAberta.mesReferencia) }}</span>
-          <span class="badge">{{ ROTULO_STATUS[resumo.faturaAberta.status] }}</span>
-        </div>
-        <span class="fatura-total num">{{ formatarBRL(resumo.faturaAberta.totalCentavos) }}</span>
-        <div class="fatura-datas">
-          <span>Fecha em <strong>{{ dataCurta(resumo.faturaAberta.dataFechamento) }}</strong></span>
-          <span>Vence em <strong>{{ dataCurta(resumo.faturaAberta.dataVencimento) }}</strong></span>
-        </div>
-      </NuxtLink>
+    <div v-else-if="resumo" class="grade">
+      <div class="coluna-a">
+        <NuxtLink to="/faturas" class="fatura-card">
+          <div class="fatura-topo">
+            <span class="fatura-rotulo">Fatura aberta · {{ nomeMes(resumo.faturaAberta.mesReferencia) }}</span>
+            <span class="badge">{{ ROTULO_STATUS[resumo.faturaAberta.status] }}</span>
+          </div>
+          <span class="fatura-total num">{{ formatarBRL(resumo.faturaAberta.totalCentavos) }}</span>
+          <div class="fatura-datas">
+            <span>Fecha em <strong>{{ dataCurta(resumo.faturaAberta.dataFechamento) }}</strong></span>
+            <span>Vence em <strong>{{ dataCurta(resumo.faturaAberta.dataVencimento) }}</strong></span>
+          </div>
+        </NuxtLink>
 
-      <div class="limite-card">
-        <div class="limite-linha">
-          <span class="limite-rotulo">Limite disponível</span>
-          <span class="limite-valor num">
-            {{ formatarBRL(resumo.limiteDisponivelCentavos) }} de {{ formatarBRL(resumo.cartao.limiteCentavos) }}
+        <div class="limite-card">
+          <div class="limite-linha">
+            <span class="limite-rotulo">Limite disponível</span>
+            <span class="limite-valor num">
+              {{ formatarBRL(resumo.limiteDisponivelCentavos) }} de {{ formatarBRL(resumo.cartao.limiteCentavos) }}
+            </span>
+          </div>
+          <div class="barra">
+            <div class="barra-preenchida" :style="{ width: `${percentualDisponivel}%` }" />
+          </div>
+          <span v-if="resumo.comprometidoFuturoCentavos > 0" class="limite-nota">
+            Inclui {{ formatarBRL(resumo.comprometidoFuturoCentavos) }} em parcelas futuras
           </span>
         </div>
-        <div class="barra">
-          <div class="barra-preenchida" :style="{ width: `${percentualDisponivel}%` }" />
-        </div>
-        <span v-if="resumo.comprometidoFuturoCentavos > 0" class="limite-nota">
-          Inclui {{ formatarBRL(resumo.comprometidoFuturoCentavos) }} em parcelas futuras
-        </span>
       </div>
 
-      <section v-if="resumo.proximasFaturas.length" class="secao">
-        <h2 class="secao-titulo">
-          Próximas faturas
-        </h2>
-        <div class="proximas">
-          <div v-for="f in resumo.proximasFaturas" :key="f.id" class="proxima">
-            <span class="proxima-mes">{{ mesCurto(f.mesReferencia) }}</span>
-            <span class="proxima-valor num">{{ formatarBRL(f.totalCentavos) }}</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="secao">
-        <div class="secao-cabecalho">
+      <div class="coluna-b">
+        <section v-if="resumo.proximasFaturas.length" class="secao">
           <h2 class="secao-titulo">
-            Últimos lançamentos
+            Próximas faturas
           </h2>
-          <NuxtLink to="/faturas" class="ver-mais">
-            Ver fatura
-          </NuxtLink>
-        </div>
-        <div v-if="resumo.ultimosLancamentos.length" class="lancamentos">
-          <div v-for="l in resumo.ultimosLancamentos" :key="l.compraId" class="lancamento">
-            <div class="lancamento-textos">
-              <span class="lancamento-desc">{{ l.descricao }}</span>
-              <span class="lancamento-meta">{{ metaLancamento(l) }}</span>
+          <div class="proximas">
+            <div v-for="f in resumo.proximasFaturas" :key="f.id" class="proxima">
+              <span class="proxima-mes">{{ mesCurto(f.mesReferencia) }}</span>
+              <span class="proxima-valor num">{{ formatarBRL(f.totalCentavos) }}</span>
             </div>
-            <span class="lancamento-valor num">{{ formatarBRL(l.valorTotalCentavos) }}</span>
           </div>
-        </div>
-        <p v-else class="vazio">
-          Nenhum lançamento ainda.
-        </p>
-      </section>
-    </template>
+        </section>
+
+        <section class="secao">
+          <div class="secao-cabecalho">
+            <h2 class="secao-titulo">
+              Últimos lançamentos
+            </h2>
+            <NuxtLink to="/faturas" class="ver-mais">
+              Ver fatura
+            </NuxtLink>
+          </div>
+          <div v-if="resumo.ultimosLancamentos.length" class="lancamentos">
+            <div v-for="l in resumo.ultimosLancamentos" :key="l.compraId" class="lancamento">
+              <div class="lancamento-textos">
+                <span class="lancamento-desc">{{ l.descricao }}</span>
+                <span class="lancamento-meta">{{ metaLancamento(l) }}</span>
+              </div>
+              <span class="lancamento-valor num">{{ formatarBRL(l.valorTotalCentavos) }}</span>
+            </div>
+          </div>
+          <p v-else class="vazio">
+            Nenhum lançamento ainda.
+          </p>
+        </section>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .home {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.grade,
+.coluna-a,
+.coluna-b {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -245,7 +257,7 @@ function escolher(id: number) {
   padding: 0 14px;
   border-radius: 22px;
   border: 1px solid var(--cor-borda-input);
-  background: #fff;
+  background: var(--cor-card);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -268,9 +280,9 @@ function escolher(id: number) {
   margin: 0;
   padding: 6px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--cor-card);
   border: 1px solid var(--cor-borda);
-  box-shadow: 0 10px 24px rgba(20, 24, 31, 0.12);
+  box-shadow: var(--sombra-card);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -291,7 +303,7 @@ function escolher(id: number) {
   cursor: pointer;
 }
 .menu-item:hover {
-  background: var(--cor-fundo);
+  background: var(--cor-card-sutil);
 }
 .menu-item.ativo {
   font-weight: 700;
@@ -322,10 +334,11 @@ function escolher(id: number) {
   flex-direction: column;
   gap: 14px;
   padding: 20px;
-  border-radius: 20px;
-  background: var(--cor-texto);
-  color: #fff;
+  border-radius: var(--raio-form);
+  background: var(--hero-bg);
+  color: var(--hero-texto);
   text-decoration: none;
+  box-shadow: var(--sombra-card);
 }
 .fatura-topo {
   display: flex;
@@ -335,15 +348,15 @@ function escolher(id: number) {
 .fatura-rotulo {
   font-size: 13px;
   font-weight: 600;
-  color: #c9cfd8;
+  color: var(--hero-texto-suave);
 }
 .badge {
   font-size: 12px;
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 12px;
-  background: #2a313c;
-  color: #9fe3d4;
+  background: var(--hero-badge-bg);
+  color: var(--hero-badge-fg);
 }
 .fatura-total {
   font-size: 34px;
@@ -354,10 +367,10 @@ function escolher(id: number) {
   display: flex;
   gap: 20px;
   font-size: 13px;
-  color: #c9cfd8;
+  color: var(--hero-texto-suave);
 }
 .fatura-datas strong {
-  color: #fff;
+  color: var(--hero-texto);
 }
 
 .limite-card {
@@ -368,6 +381,7 @@ function escolher(id: number) {
   border-radius: var(--raio-card);
   background: var(--cor-card);
   border: 1px solid var(--cor-borda);
+  box-shadow: var(--sombra-card);
 }
 .limite-linha {
   display: flex;
@@ -450,6 +464,7 @@ function escolher(id: number) {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--cor-borda);
 }
@@ -460,10 +475,14 @@ function escolher(id: number) {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 .lancamento-desc {
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .lancamento-meta {
   font-size: 12px;
@@ -472,11 +491,22 @@ function escolher(id: number) {
 .lancamento-valor {
   font-size: 14px;
   font-weight: 600;
+  flex-shrink: 0;
 }
 
 .vazio {
   margin: 0;
   color: var(--cor-texto-suave);
   font-size: 14px;
+}
+
+/* Desktop: duas colunas (destaque + listas). */
+@media (min-width: 900px) {
+  .grade {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
 }
 </style>

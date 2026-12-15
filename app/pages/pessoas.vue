@@ -101,20 +101,21 @@ async function adicionar() {
   border-radius: var(--raio-form);
   background: var(--cor-card);
   border: 1px solid var(--cor-borda);
+  box-shadow: var(--sombra-card);
   font-size: 14px;
   color: var(--cor-texto-suave);
 }
 .card-total strong {
   font-size: 20px;
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 
 .erro {
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #fdecec;
-  color: #b42318;
+  background: var(--cor-erro-bg);
+  color: var(--cor-erro-fg);
   font-size: 13px;
   font-weight: 500;
 }
@@ -140,13 +141,14 @@ async function adicionar() {
   border-radius: var(--raio-card);
   background: var(--cor-card);
   border: 1px solid var(--cor-borda);
+  box-shadow: var(--sombra-card);
 }
 .item {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 14px 0;
-  border-bottom: 1px solid #eef0f3;
+  border-bottom: 1px solid var(--cor-borda);
 }
 .item:last-child {
   border-bottom: none;
@@ -158,7 +160,7 @@ async function adicionar() {
 .item-valor {
   font-size: 14px;
   font-weight: 600;
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 .item-valor.zero {
   color: var(--cor-texto-suave);
@@ -169,5 +171,12 @@ async function adicionar() {
   margin: 0;
   color: var(--cor-texto-suave);
   font-size: 14px;
+}
+
+/* Desktop: lista simples — largura de leitura confortável. */
+@media (min-width: 900px) {
+  .pagina {
+    max-width: 560px;
+  }
 }
 </style>

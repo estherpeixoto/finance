@@ -50,6 +50,9 @@ O maior risco é o atrito de entrada. Lançar uma compra tem que levar 2–3 toq
 - **Arquivar lançamento** (Fase 11): soft delete de uma dívida — sai do total da fatura e do
   limite, vai para uma seção "Arquivados" e não volta na reimportação do CSV. Resolve o
   estorno negativo ("pagamento recebido") do Nubank que negativava a fatura.
+- **Versão desktop + modo escuro** (Fase 13): layout adaptativo (sidebar no desktop, barra
+  inferior no mobile), telas em tokens com dark mode seguindo o sistema, e tela de detalhe do
+  lançamento. A linha da fatura passou a abrir o detalhe (fim do overflow das ações na linha).
 
 ## Fora do MVP
 

@@ -77,3 +77,16 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Registro com `binario: true`; `/api/importadores` expõe `binario`; a API resolve o
   vencimento (corpo ou detectado) e devolve o usado
 - [x] Tela: lê base64 para bancos binários, vencimento opcional no Itaú, mostra o vencimento
+
+## Fase 13 — Remodelação visual + versão desktop
+- [x] Sistema de design em `main.css`: tokens (superfícies, texto, acento, status, erro, herói,
+  espaçamento, raios, sombra) + **modo escuro** por `prefers-color-scheme`; fim do `--largura-app` fixo
+- [x] Shell responsivo (`default.vue`): sidebar fixa no desktop (≥900px), barra inferior + FAB no mobile;
+  `cheio.vue` vira painel central no desktop
+- [x] Detalhe do lançamento: `GET /api/parcelas/[id]` + página `lancamentos/[parcelaId]/index.vue`
+  (descrição editável, divisão, arquivar/desarquivar)
+- [x] Linha de lançamento clicável (→ detalhe), só valor + chevron à direita, descrição truncada:
+  fim do overflow dos 3 ícones (edição de nome e arquivar migraram para o detalhe)
+- [x] Telas polidas com os tokens e grids no desktop (Home e Faturas em 2 colunas, Cartões em 2 colunas)
+- [x] Verificação: lint + 99 testes verdes; E2E claro/escuro em mobile (360/390) e desktop (1280);
+  overflow medido 0 em 320/360/390

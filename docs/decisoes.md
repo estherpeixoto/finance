@@ -68,3 +68,7 @@ Uma linha por decisão: o quê e por quê.
 | 2026-12-14 | Tipos de importação em `importadores/tipos.ts`; `Importador.binario` marca xlsx | Itaú não depende do Nubank; cliente lê base64 p/ binário e texto p/ CSV |
 | 2026-12-14 | Itaú: vencimento detectado na planilha; corpo tem prioridade, senão o detectado | Planilha traz o vencimento (ao contrário do Nubank); menos atrito, sem exigir digitação |
 | 2026-12-14 | Valor do xlsx em centavos inteiros (string decimal; fallback arredonda float) | Mantém a regra "dinheiro inteiro"; o `<v>` do Excel às vezes é float cru |
+| 2026-12-15 | Toda cor vem de token (CSS vars em `main.css`); modo escuro por `prefers-color-scheme` | O dark mode funciona sem tocar nas telas; segue o SO (sem troca manual nesta fase) |
+| 2026-12-15 | Shell adaptativo: sidebar fixa no desktop (≥900px), barra inferior + FAB no mobile | Deixa de ser "o telefone no meio da tela"; ambos no DOM, alternados por media query |
+| 2026-12-15 | Cartão-herói da Home tem tokens próprios (`--hero-*`) | Em light é escuro com texto branco; sem token, o dark invertia o fundo e sumia o texto |
+| 2026-12-15 | Linha da fatura abre o detalhe (`/lancamentos/[parcelaId]`); ações saem da linha | Elimina o overflow dos 3 ícones em telas estreitas; editar nome e arquivar vivem no detalhe |

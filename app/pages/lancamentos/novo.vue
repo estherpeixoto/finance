@@ -270,7 +270,7 @@ async function salvar() {
   text-decoration: none;
 }
 .fechar:hover {
-  background: var(--cor-fundo);
+  background: var(--cor-card-sutil);
 }
 .titulo {
   margin: 0;
@@ -296,7 +296,7 @@ async function salvar() {
 }
 .link {
   font-weight: 600;
-  color: var(--acento);
+  color: var(--acento-texto);
   text-decoration: none;
 }
 
@@ -310,8 +310,8 @@ async function salvar() {
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #fdecec;
-  color: #b42318;
+  background: var(--cor-erro-bg);
+  color: var(--cor-erro-fg);
   font-size: 13px;
   font-weight: 500;
 }
@@ -373,7 +373,7 @@ async function salvar() {
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid var(--cor-borda-input);
-  background: #fff;
+  background: var(--cor-card);
   font: inherit;
   font-size: 14px;
   color: var(--cor-texto);
@@ -396,7 +396,7 @@ async function salvar() {
   height: 40px;
   border-radius: 10px;
   border: 1px solid var(--cor-borda-input);
-  background: #fff;
+  background: var(--cor-card);
   font-size: 22px;
   line-height: 1;
   color: var(--cor-texto);
@@ -431,7 +431,7 @@ async function salvar() {
   font: inherit;
   font-size: 14px;
   font-weight: 600;
-  color: var(--acento);
+  color: var(--acento-texto);
   cursor: pointer;
 }
 

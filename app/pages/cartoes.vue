@@ -85,25 +85,28 @@ async function salvar() {
       Cartões
     </h1>
 
-    <ul v-if="cartoes.length" class="lista">
-    <li v-for="c in cartoes" :key="c.id">
-      <button type="button" class="cartao-item" @click="editar(c)">
-        <span class="cartao-info">
-          <span class="bolinha" :style="{ background: c.cor }" />
-          <span class="cartao-textos">
-            <span class="cartao-nome">{{ c.nome }}</span>
-            <span class="cartao-datas">Fecha dia {{ c.diaFechamento }} · Vence dia {{ c.diaVencimento }}</span>
-          </span>
-        </span>
-        <span class="cartao-limite num">{{ formatarBRL(c.limiteCentavos) }}</span>
-      </button>
-    </li>
-  </ul>
-  <p v-else class="vazio">
-    Nenhum cartão ainda. Cadastre o primeiro abaixo.
-  </p>
+    <div class="grade-cartoes">
+      <div class="lado-lista">
+        <ul v-if="cartoes.length" class="lista">
+          <li v-for="c in cartoes" :key="c.id">
+            <button type="button" class="cartao-item" @click="editar(c)">
+              <span class="cartao-info">
+                <span class="bolinha" :style="{ background: c.cor }" />
+                <span class="cartao-textos">
+                  <span class="cartao-nome">{{ c.nome }}</span>
+                  <span class="cartao-datas">Fecha dia {{ c.diaFechamento }} · Vence dia {{ c.diaVencimento }}</span>
+                </span>
+              </span>
+              <span class="cartao-limite num">{{ formatarBRL(c.limiteCentavos) }}</span>
+            </button>
+          </li>
+        </ul>
+        <p v-else class="vazio">
+          Nenhum cartão ainda. Cadastre o primeiro abaixo.
+        </p>
+      </div>
 
-  <form class="form" @submit.prevent="salvar">
+      <form class="form" @submit.prevent="salvar">
     <h2 class="form-titulo">
       {{ editando ? 'Editar cartão' : 'Novo cartão' }}
     </h2>
@@ -158,7 +161,8 @@ async function salvar() {
         {{ editando ? 'Salvar' : 'Adicionar cartão' }}
       </button>
     </div>
-    </form>
+      </form>
+    </div>
   </div>
 </template>
 
@@ -192,13 +196,14 @@ async function salvar() {
   border-radius: var(--raio-card);
   background: var(--cor-card);
   border: 1px solid var(--cor-borda);
+  box-shadow: var(--sombra-card);
   font: inherit;
   color: inherit;
   text-align: left;
   cursor: pointer;
 }
 .cartao-item:hover {
-  border-color: var(--cor-borda-input);
+  border-color: var(--acento);
 }
 
 .cartao-info {
@@ -244,6 +249,7 @@ async function salvar() {
   border-radius: var(--raio-form);
   background: var(--cor-card);
   border: 1px solid var(--cor-borda);
+  box-shadow: var(--sombra-card);
 }
 .form-titulo {
   margin: 0;
@@ -254,8 +260,8 @@ async function salvar() {
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #fdecec;
-  color: #b42318;
+  background: var(--cor-erro-bg);
+  color: var(--cor-erro-fg);
   font-size: 13px;
   font-weight: 500;
 }
@@ -286,7 +292,7 @@ async function salvar() {
 }
 .swatch.ativo {
   border-color: var(--cor-texto);
-  box-shadow: 0 0 0 2px #fff inset;
+  box-shadow: 0 0 0 2px var(--cor-card) inset;
 }
 
 .acoes {
@@ -295,5 +301,29 @@ async function salvar() {
 }
 .acoes .botao {
   flex: 1;
+}
+
+.grade-cartoes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Desktop: lista (2 colunas) à esquerda, formulário fixo à direita. */
+@media (min-width: 900px) {
+  .grade-cartoes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
+    gap: 24px;
+    align-items: start;
+  }
+  .lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form {
+    position: sticky;
+    top: 36px;
+  }
 }
 </style>

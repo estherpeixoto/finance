@@ -236,7 +236,7 @@ async function importar() {
   text-decoration: none;
 }
 .fechar:hover {
-  background: var(--cor-fundo);
+  background: var(--cor-card-sutil);
 }
 .titulo {
   margin: 0;
@@ -262,7 +262,7 @@ async function importar() {
 }
 .link {
   font-weight: 600;
-  color: var(--acento);
+  color: var(--acento-texto);
   text-decoration: none;
 }
 
@@ -275,8 +275,8 @@ async function importar() {
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #fdecec;
-  color: #b42318;
+  background: var(--cor-erro-bg);
+  color: var(--cor-erro-fg);
   font-size: 13px;
   font-weight: 500;
 }
@@ -301,19 +301,19 @@ async function importar() {
   gap: 10px;
   padding: 16px;
   border-radius: var(--raio-card);
-  background: #ddf3ee;
-  border: 1px solid #b7e3d8;
+  background: var(--acento-suave);
+  border: 1px solid var(--acento-suave);
 }
 .resultado-titulo {
   margin: 0;
   font-size: 14px;
   font-weight: 700;
-  color: #08493f;
+  color: var(--acento-suave-texto);
 }
 .resultado-nota {
   margin: 0;
   font-size: 12px;
-  color: #08493f;
+  color: var(--acento-suave-texto);
 }
 .botao-ver {
   display: flex;

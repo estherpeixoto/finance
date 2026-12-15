@@ -312,7 +312,7 @@ async function dividirIgual() {
   text-decoration: none;
 }
 .fechar:hover {
-  background: var(--cor-fundo);
+  background: var(--cor-card-sutil);
 }
 .titulo {
   margin: 0;
@@ -328,8 +328,8 @@ async function dividirIgual() {
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #fdecec;
-  color: #b42318;
+  background: var(--cor-erro-bg);
+  color: var(--cor-erro-fg);
   font-size: 13px;
   font-weight: 500;
 }
@@ -354,7 +354,7 @@ async function dividirIgual() {
   color: var(--cor-texto);
 }
 .resumo-linha.destaque strong {
-  color: var(--acento);
+  color: var(--acento-texto);
   font-size: 18px;
 }
 
@@ -372,7 +372,7 @@ async function dividirIgual() {
   align-items: center;
   gap: 10px;
   padding: 12px 0;
-  border-bottom: 1px solid #eef0f3;
+  border-bottom: 1px solid var(--cor-borda);
 }
 .item:last-child {
   border-bottom: none;
@@ -393,7 +393,7 @@ async function dividirIgual() {
 .item-status {
   font-size: 11px;
   font-weight: 600;
-  color: #1b6b2e;
+  color: var(--badge-paga-fg);
 }
 .item-direita {
   display: flex;
@@ -419,8 +419,8 @@ async function dividirIgual() {
   cursor: pointer;
 }
 .icone:hover {
-  background: var(--cor-fundo);
-  color: var(--acento);
+  background: var(--cor-card-sutil);
+  color: var(--acento-texto);
 }
 
 .editar-valor {
@@ -443,7 +443,7 @@ async function dividirIgual() {
   cursor: pointer;
 }
 .link-acao.forte {
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 
 .vazio {

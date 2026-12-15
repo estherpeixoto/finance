@@ -1,65 +1,180 @@
-<template>
-  <div class="app-frame">
-    <main class="conteudo">
-      <slot />
-    </main>
+<script setup lang="ts">
+// Itens de navegação compartilhados pela sidebar (desktop) e pela barra (mobile).
+const itens = [
+  { to: '/', rotulo: 'Início', icone: 'inicio' },
+  { to: '/faturas', rotulo: 'Faturas', icone: 'faturas' },
+  { to: '/cartoes', rotulo: 'Cartões', icone: 'cartoes' },
+  { to: '/pessoas', rotulo: 'Pessoas', icone: 'pessoas' },
+] as const
+</script>
 
+<template>
+  <div class="app">
+    <!-- Desktop: navegação lateral fixa -->
+    <aside class="sidebar">
+      <div class="marca">
+        <span class="marca-ponto" />
+        Minhas Finanças
+      </div>
+      <nav class="sidebar-nav">
+        <NuxtLink v-for="i in itens" :key="i.to" :to="i.to" class="side-item">
+          <NavIcone :nome="i.icone" />
+          {{ i.rotulo }}
+        </NuxtLink>
+      </nav>
+      <NuxtLink to="/lancamentos/novo" class="novo-lateral">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        Novo lançamento
+      </NuxtLink>
+    </aside>
+
+    <div class="coluna">
+      <main class="conteudo">
+        <slot />
+      </main>
+    </div>
+
+    <!-- Mobile: FAB + barra inferior -->
     <NuxtLink to="/lancamentos/novo" class="fab" aria-label="Novo lançamento">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
     </NuxtLink>
 
-    <nav class="nav">
-      <NuxtLink to="/" class="aba">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
-        Início
-      </NuxtLink>
-      <NuxtLink to="/faturas" class="aba">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>
-        Faturas
-      </NuxtLink>
-      <NuxtLink to="/cartoes" class="aba">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
-        Cartões
-      </NuxtLink>
-      <NuxtLink to="/pessoas" class="aba">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-        Pessoas
-      </NuxtLink>
+    <nav class="barra">
+      <div class="barra-inner">
+        <NuxtLink v-for="i in itens" :key="i.to" :to="i.to" class="aba">
+          <NavIcone :nome="i.icone" />
+          {{ i.rotulo }}
+        </NuxtLink>
+      </div>
     </nav>
   </div>
 </template>
 
 <style scoped>
-.app-frame {
-  max-width: var(--largura-app);
-  margin: 0 auto;
+.app {
   min-height: 100dvh;
-  background: var(--cor-fundo);
   display: flex;
-  flex-direction: column;
-  position: relative;
+  max-width: calc(var(--largura-sidebar) + var(--largura-conteudo));
+  margin: 0 auto;
 }
 
+/* ---------- Conteúdo ---------- */
+.coluna {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
 .conteudo {
-  flex-grow: 1;
-  /* Fundo reserva a nav + a altura do FAB (56px) + folga, para o FAB flutuante
-     nunca cobrir a última linha de conteúdo. */
+  width: 100%;
+  max-width: var(--largura-coluna);
   padding: 24px 20px calc(var(--altura-nav) + 88px);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--s-4);
 }
 
-.nav {
-  position: sticky;
+/* ---------- Sidebar (desktop) ---------- */
+.sidebar {
+  display: none;
+}
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: 16px;
+  font-weight: 700;
+  padding: 4px 12px 20px;
+}
+.marca-ponto {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--acento);
+}
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+  text-decoration: none;
+}
+.side-item:hover {
+  background: var(--cor-card-sutil);
+  color: var(--cor-texto);
+}
+.side-item.router-link-exact-active {
+  background: var(--acento-suave);
+  color: var(--acento-suave-texto);
+}
+.novo-lateral {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  margin-top: 16px;
+  border-radius: var(--raio-botao);
+  background: var(--acento);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.novo-lateral:hover {
+  background: var(--acento-escuro);
+  color: #fff;
+}
+
+/* ---------- FAB + barra (mobile) ---------- */
+.fab {
+  position: fixed;
+  bottom: calc(var(--altura-nav) + 16px);
+  right: max(20px, calc(50% - var(--largura-coluna) / 2 + 16px));
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--acento);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: var(--sombra-flutuante);
+  z-index: 20;
+}
+.fab:hover {
+  background: var(--acento-escuro);
+  color: #fff;
+}
+
+.barra {
+  position: fixed;
   bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  left: 0;
+  right: 0;
   height: var(--altura-nav);
-  background: #fff;
+  background: var(--cor-card);
   border-top: 1px solid var(--cor-borda);
+  z-index: 10;
 }
-
+.barra-inner {
+  max-width: var(--largura-coluna);
+  height: 100%;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
 .aba {
   display: flex;
   flex-direction: column;
@@ -71,31 +186,33 @@
   text-decoration: none;
   color: var(--cor-texto-suave);
 }
-
 .aba.router-link-exact-active {
-  color: var(--acento);
+  color: var(--acento-texto);
   font-weight: 600;
 }
 
-.fab {
-  position: fixed;
-  bottom: calc(var(--altura-nav) + 16px);
-  right: calc(50% - (var(--largura-app) / 2) + 20px);
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--acento);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  box-shadow: 0 6px 16px rgba(11, 107, 92, 0.35);
-}
-
-@media (max-width: 430px) {
-  .fab {
-    right: 20px;
+/* ---------- Desktop ---------- */
+@media (min-width: 900px) {
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    width: var(--largura-sidebar);
+    flex-shrink: 0;
+    padding: 28px 16px;
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100dvh;
+    border-right: 1px solid var(--cor-borda);
+  }
+  .conteudo {
+    max-width: var(--largura-conteudo);
+    padding: 36px 40px 56px;
+    gap: var(--s-5);
+  }
+  .fab,
+  .barra {
+    display: none;
   }
 }
 </style>
