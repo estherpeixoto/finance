@@ -30,6 +30,8 @@
   --badge-fechada-fg: #8a3a06;
   --badge-paga-bg: #e3f0e4;
   --badge-paga-fg: #1b6b2e;
+  --badge-vencida-bg: #fdecec;
+  --badge-vencida-fg: #b42318;
 
   /* Erro / alerta */
   --cor-erro-bg: #fdecec;
@@ -93,6 +95,8 @@
     --badge-fechada-fg: #f0b27a;
     --badge-paga-bg: rgba(46, 160, 67, 0.18);
     --badge-paga-fg: #86cf90;
+    --badge-vencida-bg: rgba(229, 72, 54, 0.16);
+    --badge-vencida-fg: #ff9b8f;
 
     --cor-erro-bg: rgba(229, 72, 54, 0.16);
     --cor-erro-fg: #ff9b8f;

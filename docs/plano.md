@@ -90,3 +90,27 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Telas polidas com os tokens e grids no desktop (Home e Faturas em 2 colunas, Cartões em 2 colunas)
 - [x] Verificação: lint + 99 testes verdes; E2E claro/escuro em mobile (360/390) e desktop (1280);
   overflow medido 0 em 320/360/390
+
+---
+
+# v3 — Contas fixas da casa
+
+## Fase 14 — Contas fixas (núcleo + tela)
+- [x] Tabelas `conta_fixa` (template, descrição única) e `conta_mensal` (ocorrência do mês) + migration `0004`
+- [x] `contaFixa.ts`: `statusContaMensal` (puro), `dataVencimentoNoMes`, `contasDoMes` (geração lazy, idempotente, não sobrescreve valor editado), `totaisDoMes` + validação + testes
+- [x] API: `GET /api/contas?mes=`, `GET/POST /api/contas-fixas`, `PUT /api/contas-fixas/[id]` (editar) + `/arquivamento`, `PUT /api/contas-mensais/[id]` (valor) + `/pagamento`
+- [x] Tela `/contas`: abas de mês, resumo (total/pago/falta), lista com status e marcar paga, editar valor do mês, form "Nova conta"; item "Contas" na navegação
+- [x] Verificação: lint + testes verdes; endpoints e tela conferidos no app
+
+## Fase 15 — Importar contas (CSV)
+- [x] Parser `descricao;valor;data_vencimento` em `server/utils/importarContasFixas.ts` (dia aceita `25`, `YYYY-MM-DD` ou `DD/MM`) + testes
+- [x] `POST /api/contas/importacao` idempotente (vínculo/dedup por `descricao`; atualiza valor/dia do template); prévia sem `confirmar`, grava com `confirmar: true`
+- [x] Tela `contas/importar.vue` (arquivo CSV ou colar, prévia Nova/Atualiza, confirmar); `/contas` vira `contas/index.vue` + link "Importar"
+- [x] Verificação: lint + testes verdes; prévia/confirmação/erro conferidos no app
+
+## Fase 16 — Divisão das contas (persistente mês a mês)
+- [x] Tabela `divisao_conta` (fk → `conta_mensal`, reusa `pessoa`; único conta+pessoa) + migration `0005`
+- [x] Lógica `divisaoConta.ts` espelhando `divisao.ts` (sua parte / a receber / recebido / dividir igual) + testes
+- [x] Persistência por **proporção** (decisão da Esther): `reescalarPartes` (maior resto); carry-forward copia do mês anterior reescalando p/ o novo valor; `propagarAdiante` atualiza meses seguintes não pagos; editar o valor do mês reescala as partes
+- [x] API (`/api/contas-mensais/[id]/divisoes…`, `/api/divisoes-conta/[id]…`) + tela `contas/[contaMensalId]/dividir.vue`; `sua parte`/`a receber` na lista do mês e somados no `/pessoas`
+- [x] Verificação: lint + 137 testes verdes; divisão/carry-forward/reescala/resumo conferidos no app

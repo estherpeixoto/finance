@@ -29,6 +29,20 @@
       "when": 1797268716824,
       "tag": "0003_lumpy_korg",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797989127915,
+      "tag": "0004_nervous_lester",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798139776867,
+      "tag": "0005_mature_hammerhead",
+      "breakpoints": true
     }
   ]
 }

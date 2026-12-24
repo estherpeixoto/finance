@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Ícones de navegação (linha, 22px). Usado na sidebar e na barra inferior.
-defineProps<{ nome: 'inicio' | 'faturas' | 'cartoes' | 'pessoas' }>()
+defineProps<{ nome: 'inicio' | 'faturas' | 'contas' | 'cartoes' | 'pessoas' }>()
 </script>
 
 <template>
@@ -11,6 +11,10 @@ defineProps<{ nome: 'inicio' | 'faturas' | 'cartoes' | 'pessoas' }>()
     <template v-else-if="nome === 'faturas'">
       <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
       <path d="M9 8h6M9 12h6" />
+    </template>
+    <template v-else-if="nome === 'contas'">
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M9 8h6M9 12h6M9 16h4" />
     </template>
     <template v-else-if="nome === 'cartoes'">
       <rect x="2" y="5" width="20" height="14" rx="2" />

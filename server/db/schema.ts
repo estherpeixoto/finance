@@ -120,6 +120,66 @@ export const divisao = sqliteTable(
   t => [uniqueIndex('divisao_parcela_pessoa_unico').on(t.parcelaId, t.pessoaId)],
 )
 
+// Contas fixas da casa: um "template" recorrente (aluguel, luz, internet…).
+// Gera uma ocorrência por mês (conta_mensal); o valor pode mudar de um mês para o outro.
+export const contaFixa = sqliteTable('conta_fixa', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  // descrição única: é o vínculo/dedup da importação por CSV e find-or-create idempotente.
+  descricao: text('descricao').notNull().unique(),
+  valorPadraoCentavos: integer('valor_padrao_centavos').notNull(), // palpite inicial do mês
+  diaVencimento: integer('dia_vencimento').notNull(), // 1–31 (validado na API)
+  categoriaId: integer('categoria_id').references(() => categoria.id), // opcional
+  // null = ativa; preenchida (YYYY-MM-DD) = arquivada/pausada. Status derivado, ação manual.
+  arquivadaEm: text('arquivada_em'),
+  criadoEm: text('criado_em')
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+})
+
+// Ocorrência de uma conta fixa num mês. Faz o papel da `parcela` na fatura: é a
+// linha que aparece no mês e que pode ser dividida (numa fase seguinte).
+export const contaMensal = sqliteTable(
+  'conta_mensal',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    contaFixaId: integer('conta_fixa_id')
+      .notNull()
+      .references(() => contaFixa.id, { onDelete: 'cascade' }),
+    mesReferencia: text('mes_referencia').notNull(), // YYYY-MM
+    valorCentavos: integer('valor_centavos').notNull(), // começa = valor_padrao; editável no mês
+    dataVencimento: text('data_vencimento').notNull(), // YYYY-MM-DD (dia dentro do mês, com clamp)
+    pagaEm: text('paga_em'), // null = única ação manual
+  },
+  // Uma ocorrência por conta por mês: find-or-create não duplica.
+  t => [uniqueIndex('conta_mensal_conta_mes_unico').on(t.contaFixaId, t.mesReferencia)],
+)
+
+// Divisão de uma conta do mês entre pessoas — o "a receber" da conta, igual ao da
+// fatura (tabela `divisao`), mas ligado à `conta_mensal`. A divisão persiste de um
+// mês para o outro: ao materializar um mês novo, as partes são copiadas e reescaladas
+// na mesma proporção para o novo valor (ver server/utils/divisaoConta.ts).
+export const divisaoConta = sqliteTable(
+  'divisao_conta',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    // Segue a ocorrência: excluir a conta_mensal (cascade) remove as divisões.
+    contaMensalId: integer('conta_mensal_id')
+      .notNull()
+      .references(() => contaMensal.id, { onDelete: 'cascade' }),
+    pessoaId: integer('pessoa_id')
+      .notNull()
+      .references(() => pessoa.id),
+    valorCentavos: integer('valor_centavos').notNull(), // > 0 (validado na API)
+    // recebido_em null = em aberto; preenchido = quitado. Status derivado, ação manual.
+    recebidoEm: text('recebido_em'),
+    criadoEm: text('criado_em')
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  // Cada pessoa aparece uma vez por ocorrência: edita-se o valor em vez de duplicar.
+  t => [uniqueIndex('divisao_conta_conta_pessoa_unico').on(t.contaMensalId, t.pessoaId)],
+)
+
 // Tipos inferidos para uso nas APIs (server/api/) das próximas fases.
 export type Categoria = typeof categoria.$inferSelect
 export type NovaCategoria = typeof categoria.$inferInsert
@@ -135,3 +195,9 @@ export type Pessoa = typeof pessoa.$inferSelect
 export type NovaPessoa = typeof pessoa.$inferInsert
 export type Divisao = typeof divisao.$inferSelect
 export type NovaDivisao = typeof divisao.$inferInsert
+export type ContaFixa = typeof contaFixa.$inferSelect
+export type NovaContaFixa = typeof contaFixa.$inferInsert
+export type ContaMensal = typeof contaMensal.$inferSelect
+export type NovaContaMensal = typeof contaMensal.$inferInsert
+export type DivisaoConta = typeof divisaoConta.$inferSelect
+export type NovaDivisaoConta = typeof divisaoConta.$inferInsert

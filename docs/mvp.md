@@ -54,6 +54,17 @@ O maior risco é o atrito de entrada. Lançar uma compra tem que levar 2–3 toq
   inferior no mobile), telas em tokens com dark mode seguindo o sistema, e tela de detalhe do
   lançamento. A linha da fatura passou a abrir o detalhe (fim do overflow das ações na linha).
 
+## v3 — Contas fixas da casa
+
+Controle das contas recorrentes (aluguel, luz, água, internet, diarista…), em paralelo ao
+cartão. Template (`conta_fixa`) que gera uma ocorrência por mês, pré-preenchida com o valor
+padrão (editável, porque varia). Status por vencimento (a vencer/vencida/paga), marcar paga.
+
+- **Fase 14:** a tela do mês (lista, totais, marcar paga, nova conta).
+- **Fase 15:** importação por CSV `descricao;valor;data_vencimento`, com vínculo por descrição.
+- **Fase 16:** divisão entre pessoas igual à do cartão, **salva e repetida de um mês para o
+  outro** (reusa `pessoa`/`divisao`).
+
 ## Fora do MVP
 
 - Open Finance / integração com bancos

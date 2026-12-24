@@ -90,6 +90,48 @@ O que uma pessoa deve numa **linha da fatura (parcela)**. É um "a receber".
 
 Único: `(parcela_id, pessoa_id)` — cada pessoa aparece uma vez por linha (edita o valor).
 
+### `conta_fixa`
+Template recorrente de uma conta da casa (aluguel, luz, internet…). Gera uma ocorrência por mês.
+
+| campo | tipo | nota |
+|---|---|---|
+| id | integer pk | |
+| descricao | text, **único** | nome e vínculo; find-or-create e dedup da importação (como `pessoa`/`categoria`) |
+| valor_padrao_centavos | integer | palpite inicial de cada mês (o valor pode variar) |
+| dia_vencimento | integer | 1–31 (validado) |
+| categoria_id | fk → categoria, null | opcional |
+| arquivada_em | text, null | null = ativa; preenchida = arquivada/pausada (soft delete). Não gera mais ocorrências |
+| criado_em | text | |
+
+### `conta_mensal`
+Ocorrência de uma conta fixa num mês. Faz o papel da `parcela` na fatura.
+
+| campo | tipo | nota |
+|---|---|---|
+| id | integer pk | |
+| conta_fixa_id | fk → conta_fixa | cascade delete |
+| mes_referencia | text | `YYYY-MM` |
+| valor_centavos | integer | começa = `valor_padrao`; editável no mês (conta que variou) |
+| data_vencimento | text | `YYYY-MM-DD` (dia do template dentro do mês, com clamp ao último dia) |
+| paga_em | text, null | null = única ação manual |
+
+Único: `(conta_fixa_id, mes_referencia)`.
+
+### `divisao_conta`
+A divisão de uma conta do mês entre pessoas — o "a receber" da conta, igual ao da fatura
+(`divisao`), mas ligado à `conta_mensal`. Reusa a tabela `pessoa`.
+
+| campo | tipo | nota |
+|---|---|---|
+| id | integer pk | |
+| conta_mensal_id | fk → conta_mensal | cascade delete |
+| pessoa_id | fk → pessoa | |
+| valor_centavos | integer | > 0 (validado na API) |
+| recebido_em | text, null | null = em aberto; preenchido = quitado. Status derivado, ação manual |
+| criado_em | text | |
+
+Único: `(conta_mensal_id, pessoa_id)`.
+
 ## Regras
 
 ### Status da fatura (derivado)
@@ -173,3 +215,33 @@ importamos só a parcela que caiu nesta fatura (sem reconstruir a compra inteira
 valor numérico (E); parcela vem em coluna própria (`Parcela k de n` em D). O cliente envia o
 arquivo em **base64** (`importador.binario = true`); `parse` decodifica. Valor convertido em
 centavos inteiros; negativo = pagamento/estorno (arquivável, ver Fase 11).
+
+### Contas fixas da casa (v3)
+Controle das contas recorrentes da casa, em paralelo ao cartão. Modelo análogo a
+`cartao`→`fatura`: um template (`conta_fixa`) gera uma ocorrência por mês (`conta_mensal`).
+
+- **Status derivado** `statusContaMensal(conta, hoje)`: `paga_em` → `paga`; senão
+  `data_vencimento < hoje` → `vencida`; senão `a vencer`. Pagamento é a única ação manual.
+- **`contasDoMes(mesRef, hoje)`**: para cada `conta_fixa` ativa, materializa (find-or-create,
+  `onConflictDoNothing`) a `conta_mensal` do mês — `valor = valor_padrao`, `data_vencimento` =
+  o `dia_vencimento` dentro de `mesRef` (clamp ao último dia). Lazy e idempotente; **nunca
+  sobrescreve** uma ocorrência existente, então o valor editado do mês sobrevive.
+- **Totais do mês**: `total` = soma dos `valor_centavos`; `pago` = soma das pagas; `falta` =
+  total − pago.
+- **Vínculo/dedup**: `conta_fixa.descricao` é única — a importação por CSV (Fase 15) atualiza o
+  template existente em vez de duplicar.
+- **Divisão das contas (`divisaoConta.ts`)**: pendura na `conta_mensal` (papel da parcela),
+  reusando `pessoa` e a mesma mecânica de `divisao` (`sua parte = valor − soma`, "a receber",
+  recebido por `recebido_em`, dividir igualmente com `ratear`). Soma das partes ≤ valor.
+  A divisão **persiste de um mês para o outro, por proporção** (decisão da Esther — as contas
+  variam de valor):
+  - `reescalarPartes` (em `rateio.ts`) reescala as partes para um novo valor mantendo a
+    proporção, fechando os centavos pelo maior resto (o total nunca passa do valor).
+  - **Carry-forward**: ao materializar um mês novo, `contasDoMes` copia a divisão da ocorrência
+    anterior, reescalada para o valor do novo mês (`copiarDivisaoParaNovoMes`).
+  - **Propagação**: mexer na divisão de um mês reescreve, na mesma proporção, os meses
+    **seguintes** que ainda não foram pagos nem tiveram parte recebida (`propagarAdiante`).
+  - **Valor do mês muda** (`PUT /api/contas-mensais/[id]`): reescala as partes daquele mês na
+    proporção, sem tocar nos outros meses.
+  - **A receber por pessoa** (`/pessoas`) soma fatura + contas, mas conta só as ocorrências até
+    o mês atual — meses futuros pré-materializados não entram como dívida ainda.

@@ -3,6 +3,7 @@
 const itens = [
   { to: '/', rotulo: 'Início', icone: 'inicio' },
   { to: '/faturas', rotulo: 'Faturas', icone: 'faturas' },
+  { to: '/contas', rotulo: 'Contas', icone: 'contas' },
   { to: '/cartoes', rotulo: 'Cartões', icone: 'cartoes' },
   { to: '/pessoas', rotulo: 'Pessoas', icone: 'pessoas' },
 ] as const
@@ -173,7 +174,7 @@ const itens = [
   height: 100%;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
 }
 .aba {
   display: flex;

@@ -38,3 +38,20 @@ export function inserirCartao(
 export function inserirCategoria(db: DbDeTeste, nome = 'Alimentação') {
   return db.insert(schema.categoria).values({ nome }).returning().get()
 }
+
+/** Insere uma conta fixa (template) e devolve a linha criada. */
+export function inserirContaFixa(
+  db: DbDeTeste,
+  dados: Partial<typeof schema.contaFixa.$inferInsert> = {},
+) {
+  return db
+    .insert(schema.contaFixa)
+    .values({
+      descricao: 'Aluguel',
+      valorPadraoCentavos: 180000,
+      diaVencimento: 10,
+      ...dados,
+    })
+    .returning()
+    .get()
+}
