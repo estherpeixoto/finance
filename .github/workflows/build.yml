@@ -1,0 +1,67 @@
+# Build e push da imagem do finance no GHCR. O k3s na VPS so puxa a imagem.
+#
+#   develop  -> :<sha> e :develop, depois dispara o deploy em QA no svr01
+#   main     -> :main-<sha7>      (nao sobe; a infra promove com promote.sh)
+#   tag v*   -> :vX.Y.Z           (nao sobe; a infra promove)
+name: build
+
+on:
+  push:
+    branches: [develop, main]
+    tags: ["v*"]
+
+env:
+  IMAGE: ghcr.io/estherpeixoto/finance
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Definir tags
+      id: tags
+      run: |
+        set -eu
+        case "$GITHUB_REF_TYPE" in
+          tag)
+            echo "tags=$IMAGE:$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT" ;;
+          branch)
+            if [ "$GITHUB_REF_NAME" = develop ]; then
+              echo "tags=$IMAGE:$GITHUB_SHA,$IMAGE:develop" >> "$GITHUB_OUTPUT"
+              echo "dispatch=1" >> "$GITHUB_OUTPUT"
+            else
+              echo "tags=$IMAGE:main-$(echo "$GITHUB_SHA" | cut -c1-7)" >> "$GITHUB_OUTPUT"
+            fi ;;
+        esac
+
+    - uses: docker/setup-buildx-action@v3
+
+    - uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - uses: docker/build-push-action@v6
+      with:
+        context: .
+        file: Containerfile
+        push: true
+        tags: ${{ steps.tags.outputs.tags }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    # Dispara o workflow deploy-qa no repo de infra (svr01). O repo de produto NUNCA
+    # tem credencial de cluster: so aciona o workflow (token com Actions:write).
+    - name: Disparar deploy-qa no svr01
+      if: steps.tags.outputs.dispatch == '1'
+      run: |
+        curl -sf -X POST \
+          -H "Authorization: Bearer ${{ secrets.SVR01_DISPATCH_TOKEN }}" \
+          -H "Accept: application/vnd.github+json" \
+          https://api.github.com/repos/estherpeixoto/svr01/actions/workflows/deploy-qa.yml/dispatches \
+          -d '{"ref":"main","inputs":{"app":"finance","image_tag":"${{ github.sha }}"}}'
