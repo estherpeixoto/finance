@@ -1,5 +1,11 @@
 # Deploy
 
+> **Caminho principal hoje:** Kubernetes (k3s) no repo de infra `svr01` — build no
+> GitHub Actions (`.github/workflows/build.yml`), imagem no GHCR, manifests em
+> `apps/finance/` do `svr01`. Lá o app fica **exposto público sem proteção na borda**
+> (decisão de 2026-12-24 em `docs/decisoes.md`), diferente do que a seção 4 abaixo sugere.
+> As instruções abaixo são o caminho alternativo bare-host (systemd + proxy).
+
 App pessoal, uso individual, **sem login**. A proteção de acesso fica na camada de
 infraestrutura (proxy reverso + HTTPS). O build é um servidor Node (Nitro) com SQLite em
 arquivo.

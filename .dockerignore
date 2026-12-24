@@ -1,0 +1,29 @@
+# Igual ao .containerignore: o BuildKit (docker build no GitHub Actions) lê
+# .dockerignore, não .containerignore. Mantenha os dois em sincronia.
+node_modules
+.pnpm-store
+node-compile-cache
+.output
+.nuxt
+.nitro
+.cache
+.data
+dist
+
+.git
+.gitignore
+
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+logs
+*.log
+
+.env
+.env.*
+!.env.example
+
+.DS_Store
+.idea
+.fleet
