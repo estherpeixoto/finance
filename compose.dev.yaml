@@ -21,5 +21,28 @@ services:
       - .:/app
       - financas-dev-node-modules:/app/node_modules
 
+  # Postgres para a migração dos dados do SQLite (ver README "Migrar para Postgres").
+  # O app ainda roda em SQLite; este serviço só recebe a cópia dos dados.
+  #   podman-compose -f compose.dev.yaml up -d postgres
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    container_name: finance-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-financas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-financas}
+      POSTGRES_DB: ${POSTGRES_DB:-financas}
+    ports:
+      # Só no localhost: banco de dev, não exposto na rede.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - financas-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-financas} -d ${POSTGRES_DB:-financas}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
 volumes:
   financas-dev-node-modules:
+  financas-pg-data:

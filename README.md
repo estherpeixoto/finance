@@ -111,3 +111,43 @@ podman-compose -f compose.dev.yaml up --build   # 1º boot instala as deps
 O primeiro `up` instala as dependências dentro do volume (mais lento uma vez);
 os próximos são rápidos.
 
+## Migrar para Postgres (cópia dos dados)
+
+> O app **ainda roda em SQLite**. Este Postgres (serviço `postgres` do
+> `compose.dev.yaml`) só recebe uma cópia dos dados. Enquanto o app gravar no
+> SQLite, a cópia no Postgres fica desatualizada no próximo lançamento: regere na
+> hora do corte. Portar o app de fato (driver + queries async) é um passo à parte.
+
+1. Sobe só o Postgres (não recria o container de dev):
+
+   ```bash
+   podman-compose -f compose.dev.yaml up -d postgres
+   ```
+
+2. Gera o `.sql` a partir do SQLite, rodando dentro do container de dev (lá está
+   o Node + `better-sqlite3`; sem dependência npm nova):
+
+   ```bash
+   podman exec minhas-financas-dev pnpm exec tsx scripts/sqlite-para-postgres.ts
+   # gera ./.data/migracao-postgres.sql (cria tabelas + dados, preservando ids)
+   ```
+
+3. Carrega no Postgres (aborta se as tabelas já existirem; não dropa nada):
+
+   ```bash
+   podman exec -i finance-postgres psql -U financas -d financas \
+     -v ON_ERROR_STOP=1 --single-transaction < .data/migracao-postgres.sql
+   ```
+
+   O passo 3 **aborta se as tabelas já existirem** (não sobrescreve). Para
+   recarregar — regerar o `.sql` (passo 2) e aplicar de novo — zere antes a cópia
+   do Postgres (isto apaga **só** o banco Postgres, nunca o SQLite):
+
+   ```bash
+   podman exec finance-postgres psql -U financas -d financas \
+     -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+   ```
+
+Conexão: `postgres://financas:financas@127.0.0.1:5432/financas` (credenciais em
+`.env.example`). Dados persistem no volume `financas-pg-data`.
+
