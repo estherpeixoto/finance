@@ -9,7 +9,7 @@ App web/mobile (PWA) pessoal para gerenciar faturas de cartão de crédito. Uso 
 - SQLite + Drizzle ORM (migrations versionadas em `server/db/migrations/`)
 - Vitest para testes
 - PWA via `@vite-pwa/nuxt`
-- **Em migração (só dev por enquanto):** toda a lógica está sendo portada para uma API em Laravel Rust (`api/`) sobre PostgreSQL, com o Nuxt virando só frontend. O contrato (`/api/**`, JSON camelCase, status) é preservado. Fases R* em `docs/plano.md`; decisões em `docs/decisoes.md`. Até virar, o Nitro acima continua servindo `/api`.
+- **Em migração (só dev por enquanto):** toda a lógica foi portada para uma API em Laravel Rust (`api/`) sobre PostgreSQL, com o Nuxt virando só frontend. O contrato (`/api/**`, JSON camelCase, status) é preservado. Fases R* em `docs/plano.md` (R0–R9 concluídas em dev); decisões em `docs/decisoes.md`. No `compose.dev.yaml` o Nitro **repassa `/api` para a API Rust** via `server/middleware/api-proxy.ts` quando `API_PROXY_TARGET` está setado; sem a variável (e em produção) o Nitro/SQLite segue servindo `/api`. k3s/produção ficam para depois.
 
 ## Comandos
 

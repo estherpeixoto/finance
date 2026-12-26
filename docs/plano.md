@@ -157,16 +157,34 @@ Nuxt como só frontend. Detalhes e armadilhas em `docs/decisoes.md` e no plano a
 - [x] 36 testes verdes (compra parcelada, resto na 1ª parcela, 400 cat/fatura, arquivar+pagar, divisão CRUD, dividir igual)
 
 ## Fase R5 — Contas fixas / divisão de conta / meuResumo / relatório
-- [ ] `contasDoMes` (materialização lazy + carry-forward), reescala/propagação, totais + testes
+- [x] `contasDoMes` (materialização lazy + carry-forward), reescala/propagação, totais + testes
+- [x] Domínio: `conta_fixa`, `divisao_conta`, `meu_resumo`, `relatorio_pessoa`, `importar_contas_fixas`
+- [x] Handlers + rotas: `/contas`, `/contas/importacao`, `/contas-fixas*`, `/contas-mensais*`, `/divisoes-conta*`, `/pessoas*`
+- [x] 81 testes verdes (contaFixa, divisaoConta — carry-forward/propagação/congelamento —, meuResumo, relatorioPessoa, importarContasFixas, + smoke HTTP)
+- Rotas HTTP da fase R7 já saem prontas aqui e na R4; R7 vira só a conferência final do mapa de status
+- Ordenação: listas simples usam `ORDER BY ... COLLATE "C"` (= BINARY do SQLite, fiel). O relatório por pessoa ordena os itens por `descricao COLLATE "pt-BR-x-icu"` no banco (= `localeCompare(…, 'pt-BR')` do TS). Única divergência consciente: o desempate de `/pessoas/resumo` fica bytewise (o TS usa `localeCompare` sem fixar locale — só desempata empates exatos de total)
 
 ## Fase R6 — Importadores
-- [ ] Nubank, Inter (BOM!), Itaú (xlsx), contas fixas; dedup `importacao_chave` byte-idêntica + testes
+- [x] Nubank, Inter (BOM!), contas fixas; dedup `importacao_chave` byte-idêntica + testes
+- [x] Núcleo `importar_lancamentos` (compra+parcela por linha, idempotente) + `/importacoes`, `/importadores`
+- [x] Parsers portados sem regex (hand-port de `parseValorBR`/`camposCsv`/parcela k/n); BOM removido explicitamente
+- [x] **Itaú (xlsx)**: portado com a crate `calamine` (lê zip+XML+shared strings). Serial de data do Excel, valor via centavos, parcela "X de Y" em coluna própria, vencimento detectado na planilha. base64 decodado à mão (sem 2ª dep). Fixture sintética `tests/fixtures/itau-exemplo.xlsx`.
+- Chave de dedup do Itaú **não inclui o número da parcela** (como no TS) — possível colisão entre parcelas da mesma compra/data; anotado p/ Esther decidir (R9).
 
 ## Fase R7 — Rotas HTTP (as 42)
-- [ ] Handlers por recurso (CRUD + sub-recursos p/ arquivamento/pagamento/recebimento); mapa de erros/status
+- [x] Handlers por recurso (CRUD + sub-recursos p/ arquivamento/pagamento/recebimento); mapa de erros/status
+- [x] Paridade conferida: 42/42 endpoints do Nitro batem com `routes/api.rs` (mesmos métodos) + `/version`. Status especiais (201/204/400/404/409) cobertos pelos testes de R4–R6
 
 ## Fase R8 — Integração
-- [ ] Proxy `/api/**` do Nuxt → `api`; app rodando ponta a ponta no compose
+- [x] Proxy `/api/**` do Nuxt → `api`; app rodando ponta a ponta no compose
+- [x] Serviço `api` no `compose.dev.yaml` (Containerfile.dev, `SERVER_HOST=0.0.0.0:8000`, `DATABASE_URL`→`api_dev`, porta interna)
+- [x] Virada via middleware `server/middleware/api-proxy.ts` (gated por `API_PROXY_TARGET`): roda ANTES dos handlers, então o proxy vence `server/api/**`; desligado = Nitro/SQLite
+- [x] Verificado ponta a ponta: `:3000/api/*`→Rust; `api` parado ⇒ 502 (sem fallback silencioso); `/api` sem CSRF (grupo `api`) e TrustHosts off em `local`; UI lê `message` (fallback de `statusMessage`)
 
 ## Fase R9 — Verificação e virada
-- [ ] Diff de contrato (JSON de todos os GET) + replay de escrita nas duas APIs; virar o proxy
+- [x] Diff de contrato (JSON de todos os GET) + replay de escrita nas duas APIs; virar o proxy
+- [x] Contrato: 137/137 GETs read-only byte-idênticos (Rust/Postgres vs Nitro/SQLite); 11/11 GETs que materializam idênticos (ignorando ids de sequência)
+- [x] Dedup em dado real: re-import do `fatura-inter-2027-01.csv` pela API Rust → `importados:0, duplicados:14` (chave byte-idêntica à gravada pelo TS; nenhuma linha nova)
+- [x] `cargo test` 111 verdes · `pnpm test` 150 verdes · `pnpm lint` ok · `pnpm build` ok (sem a env)
+- [x] `api_dev` e SQLite com contagens iguais nas 10 tabelas; a virada é reversível (comentar `API_PROXY_TARGET`)
+- Diferença consciente de formato de erro: Nitro envia `{error,statusCode,statusMessage,message,stack}`, Rust envia `{message}` — a UI usa `statusMessage ?? message`, então ambos funcionam; status iguais

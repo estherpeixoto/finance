@@ -17,12 +17,48 @@ services:
       NITRO_PORT: "3000"
       # Hot reload confiável sob bind mount (WSL/Podman): força polling.
       CHOKIDAR_USEPOLLING: "true"
+      # Virada da migração: o Nitro repassa /api para a API em Rust (Postgres).
+      # Comente esta linha para o Nitro voltar a servir /api com SQLite.
+      API_PROXY_TARGET: http://api:8000
     volumes:
       - .:/app
       - financas-dev-node-modules:/app/node_modules
+    depends_on:
+      - api
+
+  # API em Laravel Rust (Postgres). O serviço `dev` (Nuxt) repassa /api para cá quando
+  # API_PROXY_TARGET está setado. Toolchain vem de api/Containerfile.dev; o código é
+  # montado de ./api e compilado com `cargo run`. target/ e cache do cargo ficam em
+  # volumes. Porta interna 8000 (não publicada; só o `dev` acessa por http://api:8000).
+  # O schema/dados de `api_dev` vêm do corte feito uma vez (ver README/plano R3).
+  api:
+    build:
+      context: ./api
+      dockerfile: Containerfile.dev
+    image: minhas-financas-api-dev
+    container_name: finance-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_CONNECTION: postgres
+      DATABASE_URL: postgres://${POSTGRES_USER:-financas}:${POSTGRES_PASSWORD:-financas}@postgres:5432/api_dev
+      # Em container, escutar em todas as interfaces (padrão do framework é 127.0.0.1).
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8000"
+      # `local` desliga o TrustHosts, então o Host `api` do proxy é aceito.
+      APP_ENV: local
+      CARGO_HOME: /cargo
+    volumes:
+      - ./api:/app
+      - financas-cargo:/cargo
+    command: ["cargo", "run"]
+    expose:
+      - "8000"
+    restart: unless-stopped
 
   # Postgres para a migração dos dados do SQLite (ver README "Migrar para Postgres").
-  # O app ainda roda em SQLite; este serviço só recebe a cópia dos dados.
+  # Fonte de dados da API em Rust (banco `api_dev`); o Nitro/SQLite segue de fallback.
   #   podman-compose -f compose.dev.yaml up -d postgres
   postgres:
     image: docker.io/library/postgres:17-alpine
@@ -46,3 +82,6 @@ services:
 volumes:
   financas-dev-node-modules:
   financas-pg-data:
+  # Reusa o cache de crates já baixado/compilado fora do compose (build rápido).
+  financas-cargo:
+    external: true
