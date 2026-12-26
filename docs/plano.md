@@ -145,12 +145,16 @@ Nuxt como só frontend. Detalhes e armadilhas em `docs/decisoes.md` e no plano a
 - [x] Script `scripts/sqlite-para-postgres.ts` vira **só dados**; cópia validada (contagens/somas batem)
 
 ## Fase R3 — Domínio puro + validações
-- [ ] `datas` e `rateio` (i64, half-up) + testes portados
-- [ ] Validações (cartão, compra, fatura, divisão, conta fixa) como `#[laravel::input]`/`#[validate]`
+- [x] `datas` (aritmética própria) e `rateio` (f64, paridade com o JS) + testes portados
+- [x] Validações (cartão, compra, fatura, divisão, conta fixa) como funções puras sobre `Value` + `abort_with(400)` (mantém mensagens/status; sem `#[validate]`)
+- [x] Slice vertical `cartoes` (index/store/update/resumo) + `fatura.rs` provado contra Postgres (30 testes verdes)
 
 ## Fase R4 — Fatura / compra / divisão
-- [ ] Queries analíticas em SQL cru (`db::query!`): total, limite, lançamentos, totais por pessoa
-- [ ] Transações para criar/editar compra e dividir; `lock_for_update` nas checagens soma≤valor + testes
+- [x] Queries analíticas em SQL cru (`db::query!`): total, limite, lançamentos, totais por pessoa
+- [x] Transações para criar/editar compra e dividir; `FOR UPDATE` nas checagens soma≤valor + testes
+- [x] Handlers + rotas: `/categorias`, `/compras*`, `/faturas*`, `/parcelas*`, `/divisoes*`, `/cartoes/{id}/faturas`
+- [x] Seeder idempotente das 6 categorias fixas (`database/seeders`)
+- [x] 36 testes verdes (compra parcelada, resto na 1ª parcela, 400 cat/fatura, arquivar+pagar, divisão CRUD, dividir igual)
 
 ## Fase R5 — Contas fixas / divisão de conta / meuResumo / relatório
 - [ ] `contasDoMes` (materialização lazy + carry-forward), reescala/propagação, totais + testes
