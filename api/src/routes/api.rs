@@ -1,7 +1,10 @@
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::{cartoes, categorias, compras, divisoes, faturas, parcelas};
+use crate::http::handlers::{
+    cartoes, categorias, compras, contas, contas_fixas, contas_mensais, divisoes, divisoes_conta,
+    faturas, parcelas, pessoas,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
@@ -38,4 +41,33 @@ pub fn routes(route: &mut Router) {
     route.put("/divisoes/{id}", divisoes::update);
     route.delete("/divisoes/{id}", divisoes::destroy);
     route.put("/divisoes/{id}/recebimento", divisoes::recebimento);
+
+    // Contas da casa (ocorrências do mês + importação)
+    route.get("/contas", contas::index);
+    route.post("/contas/importacao", contas::importacao);
+
+    // Contas fixas (templates)
+    route.get("/contas-fixas", contas_fixas::index);
+    route.post("/contas-fixas", contas_fixas::store);
+    route.put("/contas-fixas/{id}", contas_fixas::update);
+    route.put("/contas-fixas/{id}/arquivamento", contas_fixas::arquivamento);
+
+    // Contas mensais (ocorrências)
+    route.put("/contas-mensais/{id}", contas_mensais::update);
+    route.put("/contas-mensais/{id}/pagamento", contas_mensais::pagamento);
+    route.get("/contas-mensais/{id}/divisoes", contas_mensais::divisoes_index);
+    route.post("/contas-mensais/{id}/divisoes", contas_mensais::divisoes_store);
+    route.post("/contas-mensais/{id}/divisoes/igual", contas_mensais::divisoes_igual);
+
+    // Divisões de conta
+    route.put("/divisoes-conta/{id}", divisoes_conta::update);
+    route.delete("/divisoes-conta/{id}", divisoes_conta::destroy);
+    route.put("/divisoes-conta/{id}/recebimento", divisoes_conta::recebimento);
+
+    // Pessoas
+    route.get("/pessoas", pessoas::index);
+    route.post("/pessoas", pessoas::store);
+    route.get("/pessoas/eu", pessoas::eu);
+    route.get("/pessoas/resumo", pessoas::resumo);
+    route.get("/pessoas/{id}/lancamentos", pessoas::lancamentos);
 }

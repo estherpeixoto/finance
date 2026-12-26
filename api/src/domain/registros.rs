@@ -82,3 +82,37 @@ pub struct Divisao {
     pub recebido_em: Option<String>,
     pub criado_em: String,
 }
+
+#[derive(Debug, Clone, db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContaFixa {
+    pub id: i64,
+    pub descricao: String,
+    pub valor_padrao_centavos: i64,
+    pub dia_vencimento: i64,
+    pub categoria_id: Option<i64>,
+    pub arquivada_em: Option<String>,
+    pub criado_em: String,
+}
+
+#[derive(Debug, Clone, db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContaMensal {
+    pub id: i64,
+    pub conta_fixa_id: i64,
+    pub mes_referencia: String,
+    pub valor_centavos: i64,
+    pub data_vencimento: String,
+    pub paga_em: Option<String>,
+}
+
+#[derive(Debug, Clone, db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DivisaoConta {
+    pub id: i64,
+    pub conta_mensal_id: i64,
+    pub pessoa_id: i64,
+    pub valor_centavos: i64,
+    pub recebido_em: Option<String>,
+    pub criado_em: String,
+}

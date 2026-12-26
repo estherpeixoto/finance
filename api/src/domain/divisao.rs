@@ -56,7 +56,7 @@ async fn soma_divisoes(parcela_id: i64, exceto: Option<i64>) -> laravel::Result<
 }
 
 /// Pessoa existente por id, ou cria/obtém por nome (find-or-create idempotente).
-async fn resolver_pessoa(pessoa_id: Option<i64>, nome: Option<&str>) -> laravel::Result<Pessoa> {
+pub async fn resolver_pessoa(pessoa_id: Option<i64>, nome: Option<&str>) -> laravel::Result<Pessoa> {
     if let Some(pid) = pessoa_id {
         return db::query!("SELECT id, nome, criado_em FROM pessoa WHERE id = {pid}")
             .select_one_as::<Pessoa>()
