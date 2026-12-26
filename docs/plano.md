@@ -188,3 +188,45 @@ Nuxt como só frontend. Detalhes e armadilhas em `docs/decisoes.md` e no plano a
 - [x] `cargo test` 111 verdes · `pnpm test` 150 verdes · `pnpm lint` ok · `pnpm build` ok (sem a env)
 - [x] `api_dev` e SQLite com contagens iguais nas 10 tabelas; a virada é reversível (comentar `API_PROXY_TARGET`)
 - Diferença consciente de formato de erro: Nitro envia `{error,statusCode,statusMessage,message,stack}`, Rust envia `{message}` — a UI usa `statusMessage ?? message`, então ambos funcionam; status iguais
+
+---
+
+# Infra — subir no k3s (fases K*)
+
+Alvo: VPS Hostinger/SP single-node (k3s + Traefik + cert-manager), manifests no repo
+`svr01`. Decisões fixadas: **Rust vai a produção** (QA é só o teste-antes); **Postgres
+externo ao cluster, na própria VPS, fora do k8s** (um servidor, bancos `finance_qa` e
+`finance_prod`, SP, BRL, sempre ligado, backup por quem opera); **frontend e API
+stateless no k8s**; **dois apps** `apps/finance-front` e `apps/finance-api` (o monólito
+SQLite legado `apps/finance` fica intocado em produção até K4); **duas imagens** GHCR
+(`finance` = front, `finance-api` = Rust). Conexão pod→banco via `DATABASE_URL` (Secret)
+para o endereço interno do nó; `pg_hba` libera a CNI (`10.42.0.0/16`) e o ufw mantém 5432
+fora da internet. Divisão: eu produzo Containerfiles/manifests/CI/scripts; comandos na
+VPS/cluster (subir o Postgres, criar Secrets, `promote.sh`) são executados pela Esther.
+
+## Fase K0 — repo finance: imagens + CI
+- [ ] `api/Containerfile` de produção (multi-stage release; runtime bookworm-slim)
+- [ ] `.dockerignore`/`.containerignore`: excluir `api/` do build do front; `api/.dockerignore`+`.containerignore` (sem `target`/`.env`)
+- [ ] `build.yml`: duas imagens (front + api) e `deploy-qa` disparado por app
+- [ ] Branches `develop` e `main`; README reescrito (sem o script apagado)
+
+## Fase K1 — validar a imagem em modo produção, local
+- [ ] Gerar `APP_KEY`; rodar a API release com `APP_ENV=production`/`APP_DEBUG=false` contra cópia restaurada do dump; conferir `/up`, 404 `{message}`, escrita, import
+- [ ] TrustHosts em `production` (proxy manda `Host: finance-api`): configurar host confiável ou `Host` nas probes
+- [ ] Confirmar `api migrate` (ver se precisa `--force`) + `api db:seed` idempotente (6 categorias)
+
+## Fase K2 — Postgres no host + manifests + ensaio no kind
+- [ ] (VPS) `postgres:17-alpine` no host via podman/quadlet; `pg_hba` p/ `10.42.0.0/16`; `finance_qa`/`finance_prod` com ICU; ufw mantém 5432 interno
+- [ ] (svr01) `apps/finance-api`: Deployment stateless + Service ClusterIP:8000 (sem ingress) + migrate em initContainer
+- [ ] (svr01) `apps/finance-front`: Deployment + Service + Ingress `qa.financas.ritualcore.com.br` + redirect; probes fora de `/`, API em `/up`
+- [ ] `DATABASE_URL` por Secret (sem Service de DB — RBAC de qa não tem `endpoints`); limites de RAM enxutos
+- [ ] Ensaio no lab `kind`
+
+## Fase K3 — deploy automático em QA
+- [ ] Secrets de qa (`APP_KEY`, `DATABASE_URL`→`finance_qa`) criados à mão
+- [ ] Push em `develop` → 2 imagens → `deploy-qa` dos 2 apps → validar ponta a ponta em `qa.financas...` (TLS + dados sintéticos)
+
+## Fase K4 — produção
+- [ ] `promote.sh` dos 2 apps; Secrets de prod (`finance_prod`, começa do zero: seed + re-import)
+- [ ] Ingress `financas.ritualcore.com.br`; aposentar o monólito legado `apps/finance`
+- [ ] `pg_dump` cron no host (os dois bancos)

@@ -1,0 +1,10 @@
+# Contexto de build da imagem da API (./api). O BuildKit (GitHub Actions) lê
+# .dockerignore; mantenha em sincronia com .containerignore (podman local).
+# Fora do contexto: artefatos de build e segredos.
+target
+node_modules
+.env*
+*.log
+.DS_Store
+.idea
+.fleet
