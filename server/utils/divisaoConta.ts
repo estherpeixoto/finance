@@ -7,11 +7,11 @@
 //  - **Propagação**: mexer na divisão de um mês reescreve, na mesma proporção, os meses
 //    seguintes que ainda não foram pagos nem tiveram parte recebida (`propagarAdiante`).
 // Assim a divisão "fica salva de um mês para o outro" e acompanha o valor que varia.
-import { and, asc, desc, eq, gt, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, lte, ne, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import * as schema from '../db/schema'
 import type { ContaMensal, DivisaoConta, Pessoa } from '../db/schema'
-import { hojeEmSaoPaulo } from './datas'
+import { hojeEmSaoPaulo, mesSeguinte } from './datas'
 import { ratear, reescalarPartes } from './rateio'
 
 type Db = BetterSQLite3Database<typeof schema>
@@ -323,20 +323,53 @@ export interface TotalPorPessoaConta {
 }
 
 /**
- * A receber de contas por pessoa (divisões em aberto), só de ocorrências até o mês atual
- * — meses futuros pré-materializados não contam como dívida ainda. Left join preserva
- * pessoas sem nenhuma divisão (total 0).
+ * A receber de contas por pessoa (divisões em aberto), de ocorrências até o **mês
+ * seguinte** ao atual (a conta do próximo mês já é uma cobrança que a pessoa planeja;
+ * escolha da Esther). Meses além desse (+2 em diante, pré-materializados) não contam.
+ * Left join preserva pessoas sem nenhuma divisão (total 0).
  */
 export function totaisPorPessoaContas(db: Db, mesAtual: string): TotalPorPessoaConta[] {
+  const limite = mesSeguinte(mesAtual)
   return db
     .select({
       pessoaId: schema.pessoa.id,
       pessoa: schema.pessoa.nome,
-      aReceberCentavos: sql<number>`coalesce(sum(case when ${schema.divisaoConta.recebidoEm} is null and ${schema.contaMensal.mesReferencia} <= ${mesAtual} then ${schema.divisaoConta.valorCentavos} else 0 end), 0)`,
+      aReceberCentavos: sql<number>`coalesce(sum(case when ${schema.divisaoConta.recebidoEm} is null and ${schema.contaMensal.mesReferencia} <= ${limite} then ${schema.divisaoConta.valorCentavos} else 0 end), 0)`,
     })
     .from(schema.pessoa)
     .leftJoin(schema.divisaoConta, eq(schema.divisaoConta.pessoaId, schema.pessoa.id))
     .leftJoin(schema.contaMensal, eq(schema.contaMensal.id, schema.divisaoConta.contaMensalId))
     .groupBy(schema.pessoa.id)
     .all()
+}
+
+export interface LancamentoContaDaPessoa {
+  origem: 'conta'
+  descricao: string // descrição da conta fixa (aluguel, luz…)
+  mesReferencia: string // YYYY-MM da ocorrência
+  valorCentavos: number
+}
+
+/**
+ * Contas da casa em aberto de uma pessoa. Mesmos filtros de `totaisPorPessoaContas`
+ * (em aberto + ocorrência até o **mês seguinte** ao atual; sem filtrar `conta_fixa`
+ * arquivada, igual ao total), para que a soma destes itens bata com o total daquela.
+ */
+export function lancamentosContaDaPessoa(db: Db, pessoaId: number, mesAtual: string): LancamentoContaDaPessoa[] {
+  return db
+    .select({
+      descricao: schema.contaFixa.descricao,
+      mesReferencia: schema.contaMensal.mesReferencia,
+      valorCentavos: schema.divisaoConta.valorCentavos,
+    })
+    .from(schema.divisaoConta)
+    .innerJoin(schema.contaMensal, eq(schema.contaMensal.id, schema.divisaoConta.contaMensalId))
+    .innerJoin(schema.contaFixa, eq(schema.contaFixa.id, schema.contaMensal.contaFixaId))
+    .where(and(
+      eq(schema.divisaoConta.pessoaId, pessoaId),
+      isNull(schema.divisaoConta.recebidoEm),
+      lte(schema.contaMensal.mesReferencia, mesSeguinte(mesAtual)),
+    ))
+    .all()
+    .map(r => ({ origem: 'conta' as const, ...r }))
 }

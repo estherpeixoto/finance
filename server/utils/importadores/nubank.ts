@@ -22,7 +22,7 @@ export function parseValorBR(texto: string): number | null {
 }
 
 /** Divide uma linha CSV em campos, respeitando aspas duplas. */
-function camposCsv(linha: string): string[] {
+export function camposCsv(linha: string): string[] {
   const campos: string[] = []
   let atual = ''
   let dentroAspas = false

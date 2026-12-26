@@ -197,8 +197,29 @@ Dividir uma **linha da fatura (parcela)** com pessoas, para controlar quem deve 
   parcelas e, por cascade, limpa as divisões daquela compra — itens importados usam o
   endpoint de renomear (não recriam parcela) e não são afetados.
 
+### Relatório por pessoa (Fase 17)
+O que uma pessoa deve, detalhado por lançamento, para a tela de detalhe e para a imagem
+compartilhável (`relatorioPessoa.ts` → `relatorioDaPessoa`).
+- **Mesma regra de inclusão das funções de total**, para o total do relatório bater com o
+  número da lista de pessoas: cartão (`lancamentosDaPessoa`) = divisões em aberto de compras
+  não arquivadas, **todos os meses**; contas da casa (`lancamentosContaDaPessoa`) = divisões em
+  aberto de ocorrências **até o mês seguinte ao atual** (a conta do próximo mês já é cobrança
+  planejada; +2 em diante não conta; não filtra `conta_fixa`
+  arquivada, igual ao total). **Só itens em aberto** entram.
+- Agrupado por `mes_referencia` (mais antigo → mais recente), com subtotal por mês. Nunca por
+  `data_compra` (opcional e só informativa).
+- **Minha linha "Você"** (`meuResumo.ts`, `GET /api/pessoas/eu`): o quanto EU devo, líquido.
+  `líquido = devo − a receber`, onde `devo` = parcelas de compras não arquivadas em faturas
+  **não pagas** (todos os meses; inclui compras não divididas) + ocorrências de conta **não
+  pagas** até o mês seguinte; e `a receber` = divisões em aberto (o mesmo total do topo da
+  tela, então bate). Negativo = tenho mais a receber do que a pagar. Não é uma `pessoa` no
+  banco (é o dono implícito): some só na tela, não recebe divisões.
+- **Imagem** (`app/utils/relatorioImagem.ts`): render em Canvas 2D nativo (sem dependência),
+  exportado em PNG pelo Web Share API (fallback: download). Contém só os dados daquela pessoa
+  — nunca outras pessoas, a sua parte ou limites do cartão.
+
 ### Importação de fatura (v2)
-Um parser por banco em `server/utils/importadores/` (Nubank CSV, Itaú xlsx). Cada linha do
+Um parser por banco em `server/utils/importadores/` (Nubank CSV, Inter CSV, Itaú xlsx). Cada linha do
 extrato = **um lançamento** (1 `compra` + 1 `parcela`): o banco já fatiou as parcelas, então
 importamos só a parcela que caiu nesta fatura (sem reconstruir a compra inteira).
 - A fatura-alvo vem do **vencimento do extrato** (não da data das linhas); find-or-create do
@@ -209,6 +230,15 @@ importamos só a parcela que caiu nesta fatura (sem reconstruir a compra inteira
 
 **Nubank (CSV):** `date,title,amount`; parcela no sufixo do título (`- Parcela k/n`); valor
 `"293,53"`. O cliente envia o conteúdo como texto.
+
+**Inter (CSV):** `Data,Lançamento,Categoria,Tipo,Valor` (campos entre aspas, BOM no início);
+data `DD/MM/YYYY` (sempre a da **compra original**, igual em todas as parcelas); valor
+`"R$ 191,19"` / `"-R$ 894,27"`; a parcela vem na coluna **Tipo** (`Parcela k/n` ou `Compra à
+vista`), não no título. Como o vínculo de dedup é `origem|titulo_original|valor|data` e a data
+se repete entre parcelas, o parser **acrescenta o sufixo `- Parcela k/n` ao `titulo_original`**
+(como o Nubank já faz no texto) para que 2/10 e 3/10 não colidam. A linha `PAGAMENTO DE FATURA`
+(valor negativo) quita a fatura anterior e é **ignorada**; outros negativos (estornos) entram.
+O cliente envia o conteúdo como texto.
 
 **Itaú (xlsx):** a planilha é um zip; descompactamos com `fflate` e lemos `sharedStrings.xml`
 + `sheet1.xml`. Uma linha é transação quando tem data (serial do Excel em B), descrição (C) e
@@ -243,5 +273,5 @@ Controle das contas recorrentes da casa, em paralelo ao cartão. Modelo análogo
     **seguintes** que ainda não foram pagos nem tiveram parte recebida (`propagarAdiante`).
   - **Valor do mês muda** (`PUT /api/contas-mensais/[id]`): reescala as partes daquele mês na
     proporção, sem tocar nos outros meses.
-  - **A receber por pessoa** (`/pessoas`) soma fatura + contas, mas conta só as ocorrências até
-    o mês atual — meses futuros pré-materializados não entram como dívida ainda.
+  - **A receber por pessoa** (`/pessoas`) soma fatura + contas; nas contas conta as ocorrências
+    até o **mês seguinte** ao atual (a do próximo mês já é cobrança planejada), de +2 em diante não.

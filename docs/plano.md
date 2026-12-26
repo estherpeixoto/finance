@@ -114,3 +114,12 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Persistência por **proporção** (decisão da Esther): `reescalarPartes` (maior resto); carry-forward copia do mês anterior reescalando p/ o novo valor; `propagarAdiante` atualiza meses seguintes não pagos; editar o valor do mês reescala as partes
 - [x] API (`/api/contas-mensais/[id]/divisoes…`, `/api/divisoes-conta/[id]…`) + tela `contas/[contaMensalId]/dividir.vue`; `sua parte`/`a receber` na lista do mês e somados no `/pessoas`
 - [x] Verificação: lint + 137 testes verdes; divisão/carry-forward/reescala/resumo conferidos no app
+
+## Fase 17 — Relatório por pessoa + imagem compartilhável
+- [x] `lancamentosDaPessoa` (cartão) e `lancamentosContaDaPessoa` (contas) com os mesmos filtros das funções de total; `relatorioPessoa.ts` junta e agrupa por mês + testes
+- [x] `GET /api/pessoas/[id]/lancamentos` (400 id inválido, 404 pessoa inexistente)
+- [x] `pessoas.vue` → `pessoas/index.vue` (itens viram link); `pessoas/[id].vue` com total, grupos por mês e botão "Compartilhar como imagem"
+- [x] `app/utils/relatorioImagem.ts`: render em Canvas 2D nativo (sem dependência) → PNG via Web Share API (fallback download); só dados da própria pessoa
+- [x] Minha linha "Você" na lista (`meuResumo.ts` + `GET /api/pessoas/eu`): líquido = faturas não pagas + contas (até o mês seguinte) não pagas − a receber de todos
+- [x] Verificação: lint + 150 testes verdes; API/reconciliação do total (6 pessoas + minha linha)/rotas/tela conferidas no app; imagem PNG conferida em render headless (corte, sem overflow, "Total a pagar")
+- [ ] Verificação pendente: **compartilhamento nativo** (`navigator.share` com arquivo) no celular via QA — exige HTTPS

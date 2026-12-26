@@ -43,6 +43,12 @@ export function proximaOcorrenciaDoDia(
   return montarData(proxAno, proxMes, Math.min(dia, ultimoDiaDoMes(proxAno, proxMes)))
 }
 
+/** Mês seguinte de um `YYYY-MM` (vira o ano em dezembro). `"2026-12"` → `"2027-01"`. */
+export function mesSeguinte(mesRef: string): string {
+  const [ano, mes] = mesRef.split('-').map(Number) as [number, number]
+  return mes === 12 ? `${ano + 1}-01` : `${ano}-${pad2(mes + 1)}`
+}
+
 /** Data de hoje (`YYYY-MM-DD`) no fuso America/Sao_Paulo. */
 export function hojeEmSaoPaulo(): string {
   // en-CA formata como `YYYY-MM-DD`.

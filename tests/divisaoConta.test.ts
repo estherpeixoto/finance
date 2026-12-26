@@ -145,16 +145,17 @@ describe('divisão de contas — persistência mês a mês', () => {
     expect(() => reescalarDivisaoAoMudarValor(db, luz!.id, 21000, 5000)).toThrow()
   })
 
-  it('a receber por pessoa ignora meses futuros pré-materializados', () => {
+  it('a receber por pessoa inclui o mês seguinte, mas ignora de +2 em diante', () => {
     const db = criarDbDeTeste()
     inserirContaFixa(db, { descricao: 'Net', valorPadraoCentavos: 10000, diaVencimento: 10 })
     const fulano = inserirPessoa(db, 'Fulano')
 
     const [dez] = contasDoMes(db, '2026-12', '2026-12-15')
     dividirIgualConta(db, dez!.id, { pessoaIds: [fulano.id], incluirMinhaParte: true }) // 5000
-    contasDoMes(db, '2027-01', '2026-12-15') // janeiro futuro herda 5000
+    contasDoMes(db, '2027-01', '2026-12-15') // janeiro (mês seguinte) herda 5000 → conta
+    contasDoMes(db, '2027-02', '2026-12-15') // fevereiro (+2) herda 5000 → não conta
 
     const t = totaisPorPessoaContas(db, '2026-12')
-    expect(t.find(x => x.pessoaId === fulano.id)!.aReceberCentavos).toBe(5000) // só dezembro
+    expect(t.find(x => x.pessoaId === fulano.id)!.aReceberCentavos).toBe(10000) // dez + jan
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   hojeEmSaoPaulo,
+  mesSeguinte,
   proximaOcorrenciaDoDia,
   ultimoDiaDoMes,
 } from '../server/utils/datas'
@@ -40,6 +41,14 @@ describe('proximaOcorrenciaDoDia', () => {
   it('virada de ano (dezembro → janeiro)', () => {
     expect(proximaOcorrenciaDoDia(15, '2026-12-20')).toBe('2027-01-15')
     expect(proximaOcorrenciaDoDia(5, '2026-12-31')).toBe('2027-01-05')
+  })
+})
+
+describe('mesSeguinte', () => {
+  it('avança um mês e vira o ano em dezembro', () => {
+    expect(mesSeguinte('2026-01')).toBe('2026-02')
+    expect(mesSeguinte('2026-09')).toBe('2026-10') // mantém o zero à esquerda
+    expect(mesSeguinte('2026-12')).toBe('2027-01')
   })
 })
 

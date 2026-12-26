@@ -60,7 +60,9 @@ function dataCurta(iso: string): string {
 }
 
 const abas = [-1, 0, 1, 2].map(n => addMeses(mesAtualSP(), n))
-const mesSelecionado = ref(mesAtualSP())
+// `useState` (não `ref`) para o mês sobreviver à ida à tela de dividir e à volta:
+// com `ref`, fechar o modal de divisão remontava a página e voltava ao mês atual.
+const mesSelecionado = useState<string>('contasMesSelecionado', () => mesAtualSP())
 
 const { data: categorias } = await useFetch<Categoria[]>('/api/categorias', { default: () => [] })
 

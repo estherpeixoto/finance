@@ -4,6 +4,7 @@ import { compra as compraTable } from '../server/db/schema'
 import { arquivarCompra } from '../server/utils/compra'
 import { criarDivisao, divisoesDaParcela } from '../server/utils/divisao'
 import { lancamentosDaFatura, obterFaturaDoVencimento, totalFatura } from '../server/utils/fatura'
+import { parseInter } from '../server/utils/importadores/inter'
 import { parseNubank } from '../server/utils/importadores/nubank'
 import { importarLancamentos } from '../server/utils/importacao'
 import { criarDbDeTeste, inserirCartao } from './helpers/db'
@@ -97,6 +98,27 @@ describe('importarLancamentos', () => {
     // E o lançamento continua mostrando o a receber.
     const economartDepois = lancamentosDaFatura(db, fatura.id).find(l => l.descricao === 'Economart')!
     expect(economartDepois.aReceberCentavos).toBe(10000)
+  })
+
+  it('Inter: parcelas seguintes da mesma compra não colidem na dedup', () => {
+    // No Inter a parcela vem em coluna à parte e a data é sempre a da compra
+    // original. Sem o sufixo de parcela no título, 2/10 e 3/10 (mesmo nome, valor
+    // e data) teriam a mesma chave e a segunda sumiria como "duplicada".
+    const db = criarDbDeTeste()
+    const cartao = inserirCartao(db, { nome: 'Inter', diaFechamento: 3, diaVencimento: 14 })
+    const CABECALHO = '"Data","Lançamento","Categoria","Tipo","Valor"'
+    const linha = (p: number) =>
+      `"11/11/2026","AMAZON BR              SAO PAULO     BRA","VESTUARIO","Parcela ${p}/10","R$ 191,19"`
+
+    const janeiro = parseInter(`${CABECALHO}\n${linha(2)}`).linhas
+    const fevereiro = parseInter(`${CABECALHO}\n${linha(3)}`).linhas
+
+    const r1 = importarLancamentos(db, { cartaoId: cartao.id, vencimento: '2027-01-14', origem: 'inter', linhas: janeiro })
+    const r2 = importarLancamentos(db, { cartaoId: cartao.id, vencimento: '2027-02-14', origem: 'inter', linhas: fevereiro })
+
+    expect(r1).toEqual({ importados: 1, duplicados: 0 })
+    expect(r2).toEqual({ importados: 1, duplicados: 0 }) // não foi tratada como duplicada
+    expect(db.select().from(compraTable).all()).toHaveLength(2)
   })
 
   it('reimportar não ressuscita um lançamento arquivado', () => {

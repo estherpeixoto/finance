@@ -6,8 +6,14 @@ interface PessoaResumo {
   pessoa: string
   aReceberCentavos: number
 }
+interface MeuResumo {
+  devoCentavos: number
+  aReceberCentavos: number
+  liquidoCentavos: number
+}
 
 const pessoas = ref<PessoaResumo[]>([])
+const eu = ref<MeuResumo | null>(null)
 const novoNome = ref('')
 const salvando = ref(false)
 const erro = ref<string | null>(null)
@@ -18,7 +24,12 @@ function mensagemErro(e: unknown, padrao: string): string {
 }
 
 async function carregar() {
-  pessoas.value = await $fetch<PessoaResumo[]>('/api/pessoas/resumo')
+  const [lista, meu] = await Promise.all([
+    $fetch<PessoaResumo[]>('/api/pessoas/resumo'),
+    $fetch<MeuResumo>('/api/pessoas/eu'),
+  ])
+  pessoas.value = lista
+  eu.value = meu
 }
 await carregar()
 
@@ -67,13 +78,31 @@ async function adicionar() {
       </button>
     </form>
 
-    <section v-if="pessoas.length" class="lista-card">
-      <div v-for="p in pessoas" :key="p.pessoaId" class="item">
-        <span class="item-nome">{{ p.pessoa }}</span>
-        <span class="item-valor num" :class="{ zero: p.aReceberCentavos === 0 }">
-          {{ p.aReceberCentavos > 0 ? formatarBRL(p.aReceberCentavos) : 'em dia' }}
+    <section v-if="eu || pessoas.length" class="lista-card">
+      <div v-if="eu" class="item item-eu">
+        <div class="item-textos">
+          <span class="item-nome">Você<span class="eu-tag">{{ eu.liquidoCentavos < 0 ? 'a receber' : 'a pagar' }}</span></span>
+          <span class="item-sub">{{ formatarBRL(eu.devoCentavos) }} em aberto − {{ formatarBRL(eu.aReceberCentavos) }} a receber</span>
+        </div>
+        <span class="item-valor num eu-valor" :class="{ positivo: eu.liquidoCentavos < 0 }">
+          {{ formatarBRL(eu.liquidoCentavos) }}
         </span>
       </div>
+
+      <NuxtLink
+        v-for="p in pessoas"
+        :key="p.pessoaId"
+        :to="`/pessoas/${p.pessoaId}`"
+        class="item"
+      >
+        <span class="item-nome">{{ p.pessoa }}</span>
+        <span class="item-direita">
+          <span class="item-valor num" :class="{ zero: p.aReceberCentavos === 0 }">
+            {{ p.aReceberCentavos > 0 ? formatarBRL(p.aReceberCentavos) : 'em dia' }}
+          </span>
+          <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </span>
+      </NuxtLink>
     </section>
     <p v-else class="vazio">
       Nenhuma pessoa cadastrada. Adicione acima ou divida uma despesa na fatura.
@@ -147,8 +176,11 @@ async function adicionar() {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   padding: 14px 0;
   border-bottom: 1px solid var(--cor-borda);
+  text-decoration: none;
+  color: inherit;
 }
 .item:last-child {
   border-bottom: none;
@@ -156,6 +188,11 @@ async function adicionar() {
 .item-nome {
   font-size: 14px;
   font-weight: 600;
+}
+.item-direita {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .item-valor {
   font-size: 14px;
@@ -165,6 +202,43 @@ async function adicionar() {
 .item-valor.zero {
   color: var(--cor-texto-suave);
   font-weight: 500;
+}
+
+/* Minha linha: "quanto eu devo, líquido" — destacada e não clicável. */
+.item-eu {
+  gap: 12px;
+  background: var(--cor-card-sutil);
+  margin: 4px -16px 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--cor-borda);
+}
+.item-textos {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.eu-tag {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.item-sub {
+  font-size: 12px;
+  color: var(--cor-texto-suave);
+}
+.eu-valor {
+  color: var(--cor-texto);
+}
+.eu-valor.positivo {
+  color: var(--acento-texto);
+}
+.chevron {
+  color: var(--cor-texto-suave);
+  flex-shrink: 0;
 }
 
 .vazio {

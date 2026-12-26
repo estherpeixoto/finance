@@ -1,6 +1,7 @@
 // Registro dos bancos suportados na importação de fatura.
 // Adicionar um banco novo = criar o parser e registrá-lo aqui.
 import type { ResultadoParse } from './tipos'
+import { parseInter } from './inter'
 import { parseItau } from './itau'
 import { parseNubank } from './nubank'
 
@@ -14,6 +15,7 @@ export interface Importador {
 
 export const importadores: Record<string, Importador> = {
   nubank: { nome: 'Nubank', parse: parseNubank },
+  inter: { nome: 'Banco Inter', parse: parseInter },
   itau: { nome: 'Itaú', parse: parseItau, binario: true },
 }
 

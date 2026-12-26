@@ -238,3 +238,42 @@ export function totaisPorPessoa(db: Db): TotalPorPessoa[] {
     .orderBy(sql`3 desc`, schema.pessoa.nome)
     .all()
 }
+
+export interface LancamentoCartaoDaPessoa {
+  origem: 'cartao'
+  descricao: string // nome fantasia da compra
+  cartao: string
+  mesReferencia: string // YYYY-MM da fatura
+  numero: number
+  numParcelas: number
+  valorCentavos: number
+}
+
+/**
+ * Lançamentos de cartão em aberto de uma pessoa (o que ela deve nas faturas).
+ * Mesmos filtros de `totaisPorPessoa` (em aberto + compra não arquivada, todos os
+ * meses), para que a soma destes itens bata com o total daquela.
+ */
+export function lancamentosDaPessoa(db: Db, pessoaId: number): LancamentoCartaoDaPessoa[] {
+  return db
+    .select({
+      descricao: schema.compra.descricao,
+      cartao: schema.cartao.nome,
+      mesReferencia: schema.fatura.mesReferencia,
+      numero: schema.parcela.numero,
+      numParcelas: schema.compra.numParcelas,
+      valorCentavos: schema.divisao.valorCentavos,
+    })
+    .from(schema.divisao)
+    .innerJoin(schema.parcela, eq(schema.parcela.id, schema.divisao.parcelaId))
+    .innerJoin(schema.compra, eq(schema.compra.id, schema.parcela.compraId))
+    .innerJoin(schema.fatura, eq(schema.fatura.id, schema.parcela.faturaId))
+    .innerJoin(schema.cartao, eq(schema.cartao.id, schema.fatura.cartaoId))
+    .where(and(
+      eq(schema.divisao.pessoaId, pessoaId),
+      isNull(schema.divisao.recebidoEm),
+      isNull(schema.compra.arquivadaEm),
+    ))
+    .all()
+    .map(r => ({ origem: 'cartao' as const, ...r }))
+}
