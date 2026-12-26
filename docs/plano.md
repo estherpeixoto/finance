@@ -123,3 +123,46 @@ Uma fase por sessão. Comece em plan mode e marque o checkbox ao concluir.
 - [x] Minha linha "Você" na lista (`meuResumo.ts` + `GET /api/pessoas/eu`): líquido = faturas não pagas + contas (até o mês seguinte) não pagas − a receber de todos
 - [x] Verificação: lint + 150 testes verdes; API/reconciliação do total (6 pessoas + minha linha)/rotas/tela conferidas no app; imagem PNG conferida em render headless (corte, sem overflow, "Total a pagar")
 - [ ] Verificação pendente: **compartilhamento nativo** (`navigator.share` com arquivo) no celular via QA — exige HTTPS
+
+---
+
+# Migração da lógica para API em Laravel Rust (escopo: dev)
+
+Tira o domínio do Nuxt/Nitro e coloca numa API em **Laravel Rust** (Postgres), com o
+Nuxt como só frontend. Detalhes e armadilhas em `docs/decisoes.md` e no plano aprovado.
+
+## Fase R0 — Estabilizar a branch
+- [x] Commits separados do trabalho em andamento (features) e da infra Postgres
+
+## Fase R1 — Fundação da API (`api/`)
+- [x] Imagem de toolchain (Rust 1.99 + Node + Git + CLI Laravel) e `api/Containerfile.dev`
+- [x] Scaffold `laravel new api --rust` (Laravel Rust 0.5, feature `database-postgres`)
+- [ ] Serviço `api` no `compose.dev.yaml` (DATABASE_URL → Postgres; porta interna; bind 0.0.0.0)
+
+## Fase R2 — Migrations + corte de dados
+- [x] 10 migrations espelhando o schema atual (snake_case; `criado_em` text UTC; FKs/cascade; únicos)
+- [x] `cargo run -- migrate` aplica no Postgres; `id` vira `bigint` + sequence (insert sem id ok)
+- [x] Script `scripts/sqlite-para-postgres.ts` vira **só dados**; cópia validada (contagens/somas batem)
+
+## Fase R3 — Domínio puro + validações
+- [ ] `datas` e `rateio` (i64, half-up) + testes portados
+- [ ] Validações (cartão, compra, fatura, divisão, conta fixa) como `#[laravel::input]`/`#[validate]`
+
+## Fase R4 — Fatura / compra / divisão
+- [ ] Queries analíticas em SQL cru (`db::query!`): total, limite, lançamentos, totais por pessoa
+- [ ] Transações para criar/editar compra e dividir; `lock_for_update` nas checagens soma≤valor + testes
+
+## Fase R5 — Contas fixas / divisão de conta / meuResumo / relatório
+- [ ] `contasDoMes` (materialização lazy + carry-forward), reescala/propagação, totais + testes
+
+## Fase R6 — Importadores
+- [ ] Nubank, Inter (BOM!), Itaú (xlsx), contas fixas; dedup `importacao_chave` byte-idêntica + testes
+
+## Fase R7 — Rotas HTTP (as 42)
+- [ ] Handlers por recurso (CRUD + sub-recursos p/ arquivamento/pagamento/recebimento); mapa de erros/status
+
+## Fase R8 — Integração
+- [ ] Proxy `/api/**` do Nuxt → `api`; app rodando ponta a ponta no compose
+
+## Fase R9 — Verificação e virada
+- [ ] Diff de contrato (JSON de todos os GET) + replay de escrita nas duas APIs; virar o proxy
