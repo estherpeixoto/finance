@@ -114,3 +114,33 @@ async fn divide_igual_entre_pessoas(app: Application) -> laravel::Result<()> {
     assert_eq!(soma_pessoas, 6666);
     Ok(())
 }
+
+/// `totais_por_pessoa` e `lancamentos_da_pessoa` (base dos endpoints de pessoas, R5)
+/// testadas no nível de domínio — o contrato camelCase sai da serialização.
+#[laravel::test]
+async fn totais_e_lancamentos_por_pessoa(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let parcela_id = preparar_parcela().await?;
+    let ana = db::query!("INSERT INTO pessoa (nome) VALUES ('Ana') RETURNING id")
+        .scalar::<i64>()
+        .await?
+        .unwrap();
+    db::query!(
+        "INSERT INTO divisao (parcela_id, pessoa_id, valor_centavos) VALUES ({parcela_id}, {ana}, 4000)"
+    )
+    .insert()
+    .await?;
+
+    let totais = app::domain::divisao::totais_por_pessoa().await?;
+    let v = serde_json::to_value(&totais)?;
+    assert_eq!(v[0]["pessoa"], json!("Ana"));
+    assert_eq!(v[0]["aReceberCentavos"], json!(4000));
+
+    let lancamentos = app::domain::divisao::lancamentos_da_pessoa(ana).await?;
+    let v = serde_json::to_value(&lancamentos)?;
+    assert_eq!(v.as_array().unwrap().len(), 1);
+    assert_eq!(v[0]["origem"], json!("cartao"));
+    assert_eq!(v[0]["cartao"], json!("Nubank"));
+    assert_eq!(v[0]["valorCentavos"], json!(4000));
+    Ok(())
+}

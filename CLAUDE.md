@@ -5,10 +5,11 @@ App web/mobile (PWA) pessoal para gerenciar faturas de cartão de crédito. Uso 
 ## Stack
 
 - Nuxt (última versão estável) + Vue 3 + TypeScript
-- Rotas de servidor com Nitro (`server/api/`), sem backend separado
+- Rotas de servidor com Nitro (`server/api/`) — hoje é o backend que roda
 - SQLite + Drizzle ORM (migrations versionadas em `server/db/migrations/`)
 - Vitest para testes
 - PWA via `@vite-pwa/nuxt`
+- **Em migração (só dev por enquanto):** toda a lógica está sendo portada para uma API em Laravel Rust (`api/`) sobre PostgreSQL, com o Nuxt virando só frontend. O contrato (`/api/**`, JSON camelCase, status) é preservado. Fases R* em `docs/plano.md`; decisões em `docs/decisoes.md`. Até virar, o Nitro acima continua servindo `/api`.
 
 ## Comandos
 

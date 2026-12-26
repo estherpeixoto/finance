@@ -59,6 +59,21 @@ async fn resumo_cria_e_devolve_a_fatura_aberta(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
+async fn faturas_cria_a_aberta_e_lista_com_status(app: Application) -> laravel::Result<()> {
+    let id = criar_cartao(&app).await?;
+
+    app.get(format!("/api/cartoes/{id}/faturas"))
+        .await
+        .assert_ok()
+        .assert_json_count(1)
+        .assert_json_path("0.status", "aberta")
+        .assert_json_path("0.totalCentavos", 0);
+
+    app.get("/api/cartoes/999999/faturas").await.assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
 async fn edita_um_cartao(app: Application) -> laravel::Result<()> {
     let id = criar_cartao(&app).await?;
 
