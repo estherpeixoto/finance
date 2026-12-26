@@ -1,16 +1,14 @@
-// Virada da migração (R8): quando API_PROXY_TARGET está definido, o Nitro para de
-// servir /api com o código TS/SQLite e repassa tudo para a API em Rust (Postgres).
-// Sem a variável, os handlers em server/api/** continuam respondendo (SQLite).
+// A API é a aplicação em Laravel Rust (Postgres). O Nitro do Nuxt é só frontend e
+// não tem backend próprio: este middleware (roda ANTES de qualquer handler) repassa
+// todo /api para a API em Rust. Não há mais código TS/SQLite servindo /api.
 //
-// É um middleware (roda ANTES dos handlers de rota), então o proxy sempre vence os
-// handlers de server/api/**. Vale em dev e em produção; o padrão é desligado.
+// Alvo via API_PROXY_TARGET (no compose: http://api:8000); sem a variável, assume
+// http://127.0.0.1:8000 (API rodando localmente).
 export default defineEventHandler(async (event) => {
-  const target = process.env.API_PROXY_TARGET
-  if (!target) return
-
   const url = getRequestURL(event)
   if (url.pathname !== '/api' && !url.pathname.startsWith('/api/')) return
 
+  const target = process.env.API_PROXY_TARGET || 'http://127.0.0.1:8000'
   // Repassa caminho + query; o grupo `api` do Laravel Rust já tem o prefixo /api.
   return proxyRequest(event, `${target}${url.pathname}${url.search}`)
 })

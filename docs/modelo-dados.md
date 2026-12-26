@@ -45,8 +45,8 @@ Uma compra é o que o usuário digitou. À vista = 1 parcela.
 | arquivada_em | text, null | null = ativa; preenchida (`YYYY-MM-DD`) = arquivada (soft delete) |
 | criado_em | text | |
 
-Deduplicação da importação: `importacao_chave` é UNIQUE e o insert usa `onConflictDoNothing`,
-então reimportar o mesmo extrato não duplica. NULLs são distintos no SQLite, logo compras
+Deduplicação da importação: `importacao_chave` é UNIQUE e o insert usa `ON CONFLICT DO NOTHING`,
+então reimportar o mesmo extrato não duplica. NULLs são distintos no Postgres, logo compras
 manuais (chave null) nunca colidem. Renomear `descricao` não afeta a chave (keyed no
 `titulo_original`), então o nome "fantasia" sobrevive a reimportações.
 

@@ -12,13 +12,11 @@ services:
     ports:
       - "3000:3000"
     environment:
-      DATABASE_PATH: /app/.data/app.sqlite
       NITRO_HOST: 0.0.0.0
       NITRO_PORT: "3000"
       # Hot reload confiável sob bind mount (WSL/Podman): força polling.
       CHOKIDAR_USEPOLLING: "true"
-      # Virada da migração: o Nitro repassa /api para a API em Rust (Postgres).
-      # Comente esta linha para o Nitro voltar a servir /api com SQLite.
+      # O Nitro é só frontend: repassa todo /api para a API em Rust (Postgres).
       API_PROXY_TARGET: http://api:8000
     volumes:
       - .:/app
@@ -57,8 +55,7 @@ services:
       - "8000"
     restart: unless-stopped
 
-  # Postgres para a migração dos dados do SQLite (ver README "Migrar para Postgres").
-  # Fonte de dados da API em Rust (banco `api_dev`); o Nitro/SQLite segue de fallback.
+  # Postgres: fonte de dados da API em Rust (banco `api_dev`).
   #   podman-compose -f compose.dev.yaml up -d postgres
   postgres:
     image: docker.io/library/postgres:17-alpine

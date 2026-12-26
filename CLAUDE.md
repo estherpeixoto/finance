@@ -4,20 +4,19 @@ App web/mobile (PWA) pessoal para gerenciar faturas de cartão de crédito. Uso 
 
 ## Stack
 
-- Nuxt (última versão estável) + Vue 3 + TypeScript
-- Rotas de servidor com Nitro (`server/api/`) — hoje é o backend que roda
-- SQLite + Drizzle ORM (migrations versionadas em `server/db/migrations/`)
-- Vitest para testes
-- PWA via `@vite-pwa/nuxt`
-- **Em migração (só dev por enquanto):** toda a lógica foi portada para uma API em Laravel Rust (`api/`) sobre PostgreSQL, com o Nuxt virando só frontend. O contrato (`/api/**`, JSON camelCase, status) é preservado. Fases R* em `docs/plano.md` (R0–R9 concluídas em dev); decisões em `docs/decisoes.md`. No `compose.dev.yaml` o Nitro **repassa `/api` para a API Rust** via `server/middleware/api-proxy.ts` quando `API_PROXY_TARGET` está setado; sem a variável (e em produção) o Nitro/SQLite segue servindo `/api`. k3s/produção ficam para depois.
+- **Frontend — Nuxt + Vue 3 + TypeScript:** só a UI/PWA. O Nitro do Nuxt não tem backend próprio; o middleware `server/middleware/api-proxy.ts` repassa **todo** `/api/**` para a API em Rust (alvo em `API_PROXY_TARGET`, no compose `http://api:8000`). Não há mais fallback TS/SQLite.
+- **Backend — API em Laravel Rust (`api/`) sobre PostgreSQL:** toda a lógica de domínio e os 42 endpoints `/api/**` (JSON camelCase, status preservados). Fases R0–R9 em `docs/plano.md`; decisões em `docs/decisoes.md`.
+- **Vitest** só para testes de front (ex. `app/utils/dinheiro.ts`); o domínio é testado no `api/` com `cargo test`.
+- **PWA** via `@vite-pwa/nuxt`.
+- **Escopo atual: só dev, no compose** (`podman-compose -f compose.dev.yaml`). k3s/produção ficam para depois.
 
 ## Comandos
 
 - `pnpm dev`: servidor local (http://localhost:3000)
 - `pnpm build` / `pnpm preview`: build de produção e preview local
-- `pnpm test`: testes (Vitest); `pnpm test:watch` para modo interativo
+- `pnpm test`: testes de front (Vitest); `pnpm test:watch` para modo interativo
 - `pnpm lint`: lint (ESLint via `@nuxt/eslint`)
-- `pnpm db:generate` / `pnpm db:migrate`: migrations do Drizzle
+- Backend (em `api/`): `cargo test` (testes do domínio) e `cargo run` (sobe a API)
 
 ## Regras de domínio (não quebrar)
 
