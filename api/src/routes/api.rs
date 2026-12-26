@@ -3,7 +3,7 @@ use serde_json::json;
 
 use crate::http::handlers::{
     cartoes, categorias, compras, contas, contas_fixas, contas_mensais, divisoes, divisoes_conta,
-    faturas, parcelas, pessoas,
+    faturas, importacoes, importadores, parcelas, pessoas,
 };
 
 pub fn routes(route: &mut Router) {
@@ -58,6 +58,10 @@ pub fn routes(route: &mut Router) {
     route.get("/contas-mensais/{id}/divisoes", contas_mensais::divisoes_index);
     route.post("/contas-mensais/{id}/divisoes", contas_mensais::divisoes_store);
     route.post("/contas-mensais/{id}/divisoes/igual", contas_mensais::divisoes_igual);
+
+    // Importação de fatura
+    route.post("/importacoes", importacoes::store);
+    route.get("/importadores", importadores::index);
 
     // Divisões de conta
     route.put("/divisoes-conta/{id}", divisoes_conta::update);

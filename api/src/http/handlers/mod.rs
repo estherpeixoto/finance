@@ -7,6 +7,8 @@ pub mod contas_mensais;
 pub mod divisoes;
 pub mod divisoes_conta;
 pub mod faturas;
+pub mod importacoes;
+pub mod importadores;
 pub mod parcelas;
 pub mod pessoas;
 pub mod welcome;
