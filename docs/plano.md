@@ -204,22 +204,23 @@ para o endereço interno do nó; `pg_hba` libera a CNI (`10.42.0.0/16`) e o ufw 
 fora da internet. Divisão: eu produzo Containerfiles/manifests/CI/scripts; comandos na
 VPS/cluster (subir o Postgres, criar Secrets, `promote.sh`) são executados pela Esther.
 
-## Fase K0 — repo finance: imagens + CI
-- [ ] `api/Containerfile` de produção (multi-stage release; runtime bookworm-slim)
-- [ ] `.dockerignore`/`.containerignore`: excluir `api/` do build do front; `api/.dockerignore`+`.containerignore` (sem `target`/`.env`)
-- [ ] `build.yml`: duas imagens (front + api) e `deploy-qa` disparado por app
-- [ ] Branches `develop` e `main`; README reescrito (sem o script apagado)
+## Fase K0 — repo finance: imagens + CI ✅
+- [x] `api/Containerfile` de produção (multi-stage release; runtime bookworm-slim; `api serve`)
+- [x] `.dockerignore`/`.containerignore`: excluir `api/` do build do front; `api/.dockerignore`+`.containerignore` (sem `target`/`.env`)
+- [x] `build.yml`: duas imagens (front + api) e `deploy-qa` disparado por app
+- [x] Branches `develop` e `main`; README reescrito (sem o script apagado)
 
-## Fase K1 — validar a imagem em modo produção, local
-- [ ] Gerar `APP_KEY`; rodar a API release com `APP_ENV=production`/`APP_DEBUG=false` contra cópia restaurada do dump; conferir `/up`, 404 `{message}`, escrita, import
-- [ ] TrustHosts em `production` (proxy manda `Host: finance-api`): configurar host confiável ou `Host` nas probes
-- [ ] Confirmar `api migrate` (ver se precisa `--force`) + `api db:seed` idempotente (6 categorias)
+## Fase K1 — validar a imagem em modo produção, local ✅
+- [x] Imagem release builda (154 MB, `bookworm-slim`) e serve em `APP_ENV=production`/`APP_DEBUG=false`. Conferidos: `/up`=200, 404=`{"message":…}` (JSON mesmo com debug off), categorias (seed), POST cartão=201 camelCase, validação=400 `{message}`, import Nubank ponta a ponta (importados:3) + reimport idempotente (duplicados:3). Dump restaura limpo no PG17. `APP_KEY` via `api key:generate --show`.
+- [x] **TrustHosts**: liga em `production` e bloqueia (400 HTML) todo host fora do confiável. O proxy do Nitro (h3) descarta o `Host` do navegador (manda `finance-api:8000`), mas o `TrustHosts` usa `request::origin`, que honra `X-Forwarded-Host` (o Traefik injeta o domínio público) quando o `TrustProxies` confia no peer — e o default do peer em k3s (10.42.x) é incerto. **Fix: `middleware.trust_hosts(["*"])` em `app.rs`** (API é ClusterIP sem ingress e não gera URLs absolutas; o proxy é o único cliente). Robusto e sem depender de `APP_URL`/`TrustProxies`. `/up` é isento (probes OK).
+- [x] `api migrate` **precisa `--force`** em produção (não-interativo); tem `--seed`. Comando do initContainer: **`api migrate --seed --force`** (14 migrations + seed → 6 categorias, idempotente).
 
 ## Fase K2 — Postgres no host + manifests + ensaio no kind
 - [ ] (VPS) `postgres:17-alpine` no host via podman/quadlet; `pg_hba` p/ `10.42.0.0/16`; `finance_qa`/`finance_prod` com ICU; ufw mantém 5432 interno
-- [ ] (svr01) `apps/finance-api`: Deployment stateless + Service ClusterIP:8000 (sem ingress) + migrate em initContainer
-- [ ] (svr01) `apps/finance-front`: Deployment + Service + Ingress `qa.financas.ritualcore.com.br` + redirect; probes fora de `/`, API em `/up`
+- [ ] (svr01) `apps/finance-api`: Deployment stateless + Service ClusterIP:8000 (sem ingress); initContainer `api migrate --seed --force`; env `APP_ENV=production`, `APP_DEBUG=false`; `APP_KEY`/`DATABASE_URL` por Secret
+- [ ] (svr01) `apps/finance-front`: Deployment + Service + Ingress `qa.financas.ritualcore.com.br` + redirect; env `API_PROXY_TARGET=http://finance-api:8000` (default do middleware é `127.0.0.1:8000`, quebra no pod); probes fora de `/`, API em `/up`
 - [ ] `DATABASE_URL` por Secret (sem Service de DB — RBAC de qa não tem `endpoints`); limites de RAM enxutos
+- [ ] Buildar/rodar a imagem do **front** (`Containerfile` raiz, não buildada desde a remoção do backend) e testar o proxy ponta a ponta até a API (`/` e `/api/**` com headers de navegador + `X-Forwarded-*`)
 - [ ] Ensaio no lab `kind`
 
 ## Fase K3 — deploy automático em QA

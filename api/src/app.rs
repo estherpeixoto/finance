@@ -22,6 +22,10 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
+            // API interna (ClusterIP, sem ingress, sem URLs absolutas): o proxy do front é o
+            // único cliente e, atrás do Traefik, o Host/X-Forwarded-Host varia — confiar em
+            // todos evita o 400 do TrustHosts sem depender de APP_URL nem do TrustProxies...
+            middleware.trust_hosts(["*"]);
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
