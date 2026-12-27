@@ -29,6 +29,10 @@ COPY --from=builder /app/target/release/api /usr/local/bin/api
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/storage ./storage
 
+# Roda sem privilégio (uid 1000); storage/ precisa ser gravável pelo usuário.
+RUN useradd -u 1000 -U -m -s /usr/sbin/nologin app && chown -R 1000:1000 /app
+USER 1000
+
 ENV APP_ENV=production \
     APP_DEBUG=false \
     SERVER_HOST=0.0.0.0 \

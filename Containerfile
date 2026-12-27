@@ -24,4 +24,8 @@ ENV NITRO_PORT=3000
 
 EXPOSE 3000
 
+# Runtime sem privilégio: o usuário `node` (uid 1000) já existe na imagem base e
+# serve o .output (só leitura; o Nitro não grava em disco em produção).
+USER node
+
 ENTRYPOINT ["./docker-entrypoint.sh"]
