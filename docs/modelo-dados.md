@@ -2,12 +2,28 @@
 
 Todos os valores em **centavos (inteiro)**. Todas as datas são `YYYY-MM-DD` (sem hora), avaliadas em `America/Sao_Paulo`.
 
+## Multiusuário (posse)
+
+O app é **multiusuário com dados separados por usuário**. A posse mora em **3 raízes** —
+`cartao`, `pessoa`, `conta_fixa` — que têm `user_id` (fk → `users`). Todo o resto **herda o
+dono por FK** e não tem coluna própria: `fatura`/`compra` → `cartao`; `parcela` → `compra`;
+`divisao` → `parcela`; `conta_mensal` → `conta_fixa`; `divisao_conta` → `conta_mensal`.
+`categoria` e `importadores` são **referência global** (sem dono).
+
+Isolamento por **escopo de query**: listagens e agregados filtram pelo `user_id` logado;
+acesso a um id de outro dono (na URL **ou no corpo**) responde **404** (não 403, para não
+revelar que o dado existe). `user_id` entra nullable com `CHECK (user_id IS NOT NULL) NOT
+VALID`: as linhas antigas (do corte SQLite) ficam órfãs e passam, mas todo INSERT novo sem
+dono é barrado. Contas são criadas por comando (`usuario:criar`); os dados órfãos são
+adotados por `dados:adotar <email>`.
+
 ## Tabelas
 
 ### `cartao`
 | campo | tipo | nota |
 |---|---|---|
 | id | integer pk | |
+| user_id | fk → users, null | dono (ver "Multiusuário") |
 | nome | text | |
 | cor | text | hex, usado na UI |
 | limite_centavos | integer | |
@@ -41,12 +57,14 @@ Uma compra é o que o usuário digitou. À vista = 1 parcela.
 | data_compra | text, null | informativa; autopreenchida com hoje |
 | origem | text, null | banco da importação (ex.: `nubank`); null = lançada à mão |
 | titulo_original | text, null | texto imutável vindo do CSV — o vínculo de deduplicação |
-| importacao_chave | text, null, **único** | `origem\|titulo_original\|valor\|data`; null = manual |
+| importacao_chave | text, null | `origem\|titulo_original\|valor\|data`; null = manual. Único **por cartão** |
 | arquivada_em | text, null | null = ativa; preenchida (`YYYY-MM-DD`) = arquivada (soft delete) |
 | criado_em | text | |
 
-Deduplicação da importação: `importacao_chave` é UNIQUE e o insert usa `ON CONFLICT DO NOTHING`,
-então reimportar o mesmo extrato não duplica. NULLs são distintos no Postgres, logo compras
+Deduplicação da importação: o par `(cartao_id, importacao_chave)` é UNIQUE e o insert usa
+`ON CONFLICT DO NOTHING`, então reimportar o mesmo extrato **no mesmo cartão** não duplica.
+Como a chave é por cartão (não global), o mesmo arquivo importado em **dois cartões** cria os
+dois conjuntos — cada cartão tem o seu dono. NULLs são distintos no Postgres, logo compras
 manuais (chave null) nunca colidem. Renomear `descricao` não afeta a chave (keyed no
 `titulo_original`), então o nome "fantasia" sobrevive a reimportações.
 
@@ -73,7 +91,8 @@ Cadastro reutilizável de quem se divide uma despesa (não só família).
 | campo | tipo | nota |
 |---|---|---|
 | id | integer pk | |
-| nome | text, único | find-or-create idempotente pelo nome |
+| user_id | fk → users, null | dono (ver "Multiusuário") |
+| nome | text | find-or-create idempotente pelo nome. Único **por dono**: `(user_id, nome)` |
 | criado_em | text | |
 
 ### `divisao`
@@ -96,7 +115,8 @@ Template recorrente de uma conta da casa (aluguel, luz, internet…). Gera uma o
 | campo | tipo | nota |
 |---|---|---|
 | id | integer pk | |
-| descricao | text, **único** | nome e vínculo; find-or-create e dedup da importação (como `pessoa`/`categoria`) |
+| user_id | fk → users, null | dono (ver "Multiusuário") |
+| descricao | text | nome e vínculo; find-or-create e dedup da importação. Único **por dono**: `(user_id, descricao)` |
 | valor_padrao_centavos | integer | palpite inicial de cada mês (o valor pode variar) |
 | dia_vencimento | integer | 1–31 (validado) |
 | categoria_id | fk → categoria, null | opcional |

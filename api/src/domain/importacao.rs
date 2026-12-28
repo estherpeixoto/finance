@@ -60,7 +60,7 @@ pub async fn importar_lancamentos(dados: DadosImportacao) -> laravel::Result<Res
                      data_compra, origem, titulo_original, importacao_chave) \
                  VALUES ({cartao_id}, {l.titulo_base}, {categoria_id}, {l.valor_centavos}, \
                          {l.parcela_total}, {l.data_compra}, {origem}, {l.titulo_original}, {chave}) \
-                 ON CONFLICT (importacao_chave) DO NOTHING RETURNING id"
+                 ON CONFLICT (cartao_id, importacao_chave) DO NOTHING RETURNING id"
             )
             .scalar::<i64>()
             .await?;

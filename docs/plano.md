@@ -232,3 +232,43 @@ Postgres, criar o Secret, `promote.sh`) são executados pela Esther.
 - [ ] Secret no ns `production` + `finance-postgres`; `promote.sh` dos 2 apps (começa do zero: seed + re-import)
 - [ ] Ingress `financas.ritualcore.com.br`; aposentar o monólito legado `apps/finance`
 - [ ] Backup: o CronJob do `finance-postgres` já faz `pg_dump` diário (copiar o PVC pra fora do nó)
+
+## Fase A — Login/logout + multiusuário (reverte "sem login"/"sem multiusuário")
+
+Decisões em `docs/decisoes.md` (2026-12-28). Posse nas 3 raízes, derivadas por FK, 404 para
+outro dono. **Fase A1 = login/logout + isolamento (backend)**; **A2 = esqueci-senha (Resend)**;
+front junto.
+
+### A1 — backend (API) ✅
+- [x] Migration `add_multiusuario`: `user_id` nullable (+ `CHECK NOT VALID`) em `cartao`/`pessoa`/`conta_fixa`; uniques compostos (`pessoa`, `conta_fixa`, `compra` por cartão)
+- [x] Sessão no grupo `api` (`EncryptCookies`+`StartSession`+`PreventRequestForgery`); `auth.rs` (`POST /login`, `POST /logout`, `GET /me`); todas as rotas de domínio atrás de `Authenticate`
+- [x] `posse.rs` (checagem por raiz, 404) + escopo por `user_id` em todo handler e nos agregados/find-or-create do domínio
+- [x] Comandos `usuario:criar`, `usuario:senha`, `dados:adotar`
+- [x] Testes: `auth`, `guard_401` (todas as rotas → 401), `isolamento` (A/B, ids na URL e no corpo, mesmos nomes, sem vazamento) + todos os existentes migrados para `acting_as`/`user_id`. Suíte verde
+
+### A1 — frontend (Nuxt) ✅ (código + validado no stack via curl; falta clicar na UI num navegador)
+- [x] `api-proxy.ts`: força `accept: application/json` em `/api/**` (h3 mescla sobre os headers repassados; cookie/Sec-Fetch-* seguem)
+- [x] `pages/login.vue` (layout `cheio`, público) + `composables/useAuth.ts` (`entrar`/`sair` com reload que zera estado)
+- [x] `middleware/auth.global.ts`: guest → `/login` via `useRequestFetch()` (repassa cookie no SSR); só redireciona em 401 (5xx/rede não é guest)
+- [x] **SSR sem vazar sessão:** o cookie no SSR vai por `useRequestFetch()` em cada página (escopado por requisição) — os reads que rodam no SSR (`await` de topo + `watch(…,{immediate})`) usam `const api = useRequestFetch()`; os `useFetch` já repassam cookie sozinhos; mutações (clique) seguem com `$fetch` cru. **Nada de reescrever o `$fetch` global no SSR** (processo Node é compartilhado → requisições concorrentes trocariam cookie)
+- [x] **Plugin `plugins/api.client.ts`** (só cliente, seguro): envolve o `$fetch` global p/ tratar 401 → limpa `cartaoSelecionado` + reload p/ `/login`. `/api/me` e `/api/login` ficam de fora (guard/tela cuidam)
+- [x] `login.vue` distingue 422 de credencial errada × throttle (ambos no campo `email`, msg do framework em inglês)
+- [x] Botão Sair (sidebar desktop + barra inferior mobile)
+- [x] Service worker (`@vite-pwa/nuxt`) conferido: `navigateFallback: null`, sem `runtimeCaching`, `globPatterns` sem JSON → **não cacheia `/api`** nem SSR; nada vaza entre donos
+- [x] **Validado no stack** (containers one-off `api_e2e`, sem tocar no `api_dev`): `eslint`+`nuxt build` verdes; fluxo real pelo :3000 com `Sec-Fetch-Site: same-origin` — login A/B, `/api/me`, SSR `/pessoas` mostra só o dono, logout→401; **40 SSR concorrentes (20 A + 20 B): 0 vazamento** (cada um só vê o seu marcador); esqueci→link no log aponta p/ `FRONT_URL` (email percent-encoded)→redefinir→login com senha nova ok, senha antiga 422. (`nuxt typecheck` precisa de `vue-tsc`, que é dep nova — não rodado)
+
+### A1 — ensaio da adoção (antes de qualquer `compose up`/produção) ✅
+- [x] `pg_dump` do `api_dev` → `/home/esther/finance-backups/api_dev-*.sql` (48K); clone `api_ensaio`; `migrate` (1 migration), `usuario:criar`, `dados:adotar` = 5 cartões/6 pessoas/4 contas, 2ª adoção = 0/0/0; **zero `user_id` NULL**, contagens intactas (69 compras, 12 contas-mês), tudo do usuário 1. Clone removido; `api_dev` intocado
+- [ ] **Passo final da Esther** (migra dados reais). Ensaiado num clone com a **imagem dev da API** + CLI `laravel`: `cargo run` **não migra sozinho** (confirmado: `migrations` fica sem o `multiusuario` após subir; o auto-migrate é só no deploy k3s, via initContainer). No host não há cargo; roda tudo **dentro do container** (nome real no compose: **`finance-api`**):
+  1. `pg_dump` **fresco** do `api_dev`: `podman exec finance-postgres pg_dump -U financas -d api_dev > ~/finance-backups/api_dev-$(date +%F-%H%M).sql` (há backups de 2026-12-28, mas tire um novo na hora).
+  2. `podman-compose -f compose.dev.yaml up -d --build`.
+  3. `podman exec finance-api laravel migrate --force` (aplica o `add_multiusuario`).
+  4. `podman exec -it finance-api laravel usuario:criar <seu-email> --nome "<seu nome>"` — o **`-it` é obrigatório**: sem TTY o prompt de senha falha ("can't ask … without an interactive terminal"). Alternativa sem prompt: `--password '<senha>'` (fica no histórico do shell). E-mail é normalizado p/ minúsculas.
+  5. `podman exec finance-api laravel dados:adotar <seu-email>` — **antes do primeiro login**. Se criar cartão/pessoa/conta logada antes de adotar, pode colidir no unique `(user_id, nome)` com os dados órfãos.
+
+### A2 — esqueci-senha (Resend) ✅ (código + testes; só falta o segredo real no svr01)
+- [x] `POST /api/esqueci-senha` + `POST /api/redefinir-senha` (fora do guard). Link montado com `send_reset_link_with` apontando para `FRONT_URL` (secção `Front` em `config/services.rs`, nunca o `Host`), `token`+`email` percent-encoded (encoder próprio, sem dep nova). `send_background` (sem worker de fila). Mailable `RedefinirSenhaEmail` em `src/mail.rs` (Message à mão, sem view). `impl From<&User> for Address` em `user.rs`. Resposta idêntica exista ou não o e-mail. Tokens no cache `database` (shared entre pods)
+- [x] `pages/esqueci-senha.vue` + `pages/redefinir-senha.vue` (layout `cheio`, públicas no guard), link no `login.vue`, `esqueciSenha`/`redefinirSenha` no `useAuth` (envia `password_confirmation`); 422 distingue link inválido (`email`) × senha fraca/não confere (`password`)
+- [x] Envs: `FRONT_URL` no `.env`/`.env.example` (dev `log`, `localhost:3000`); `MAIL_MAILER`/`MAIL_FROM_ADDRESS`/`RESEND_API_KEY` já existiam
+- [x] Testes `tests/senha.rs` (6, verdes): fluxo troca a senha, token uso único, e-mail desconhecido = mesma resposta + nada enviado, link ignora `Host` forjado, confirmação divergente → 422, redefinir derruba sessões antigas. `guard_401` confirma que as duas rotas são públicas
+- [ ] **Segredo real no `svr01`** (Secret `finance-secrets`: `RESEND_API_KEY`, `FRONT_URL`, `MAIL_MAILER=resend`, `MAIL_FROM_ADDRESS` em domínio verificado, `MAIL_FROM_NAME="Minhas Finanças"`) — follow-up fora deste repo. **QA/produção sobem SEM contas** (ninguém loga até rodar `usuario:criar` no cluster; + `dados:adotar` se os dados dela estiverem lá)

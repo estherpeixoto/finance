@@ -258,6 +258,7 @@ pub async fn resumo_divisao_conta(conta_mensal_id: i64) -> laravel::Result<Resum
 
 /// Cria uma divisão; valida que a soma não ultrapassa o valor da conta. Propaga adiante.
 pub async fn criar_divisao_conta(
+    usuario_id: i64,
     conta_mensal_id: i64,
     pessoa_id: Option<i64>,
     nome: Option<&str>,
@@ -265,7 +266,7 @@ pub async fn criar_divisao_conta(
 ) -> laravel::Result<DivisaoConta> {
     db::transaction(async |_tx| {
         let conta = travar_conta_mensal(conta_mensal_id).await?;
-        let pessoa = resolver_pessoa(pessoa_id, nome).await?;
+        let pessoa = resolver_pessoa(usuario_id, pessoa_id, nome).await?;
 
         let ja_existe = db::query!(
             "SELECT id FROM divisao_conta \
@@ -364,6 +365,7 @@ pub async fn marcar_recebido_conta(id: i64, recebido: bool) -> laravel::Result<D
 /// Divide a conta do mês em partes iguais (substitui a divisão atual). Com
 /// `incluir_minha_parte`, rateia por (pessoas + 1) e a sua parte fica como resto.
 pub async fn dividir_igual_conta(
+    usuario_id: i64,
     conta_mensal_id: i64,
     pessoa_ids: &[i64],
     incluir_minha_parte: bool,
@@ -375,7 +377,10 @@ pub async fn dividir_igual_conta(
     db::transaction(async |_tx| {
         let conta = travar_conta_mensal(conta_mensal_id).await?;
         for &pid in pessoa_ids {
-            if db::query!("SELECT id FROM pessoa WHERE id = {pid}").scalar::<i64>().await?.is_none()
+            if db::query!("SELECT id FROM pessoa WHERE id = {pid} AND user_id = {usuario_id}")
+                .scalar::<i64>()
+                .await?
+                .is_none()
             {
                 return Err(laravel::abort_with(404, format!("Pessoa {pid} não encontrada")));
             }
@@ -405,7 +410,10 @@ pub async fn dividir_igual_conta(
 
 /// A receber de contas por pessoa (em aberto), até o **mês seguinte** ao atual.
 /// Left join preserva pessoas sem nenhuma divisão (total 0).
-pub async fn totais_por_pessoa_contas(mes_atual: &str) -> laravel::Result<Vec<TotalPorPessoaConta>> {
+pub async fn totais_por_pessoa_contas(
+    usuario_id: i64,
+    mes_atual: &str,
+) -> laravel::Result<Vec<TotalPorPessoaConta>> {
     let limite = mes_seguinte(mes_atual);
     db::query!(
         "SELECT p.id AS pessoa_id, p.nome AS pessoa, \
@@ -414,6 +422,7 @@ pub async fn totais_por_pessoa_contas(mes_atual: &str) -> laravel::Result<Vec<To
          FROM pessoa p \
          LEFT JOIN divisao_conta dc ON dc.pessoa_id = p.id \
          LEFT JOIN conta_mensal cm ON cm.id = dc.conta_mensal_id \
+         WHERE p.user_id = {usuario_id} \
          GROUP BY p.id, p.nome \
          ORDER BY p.nome ASC"
     )

@@ -114,11 +114,15 @@ async fn criar_ou_obter_conta_mensal(
 
 /// Contas de um mês: materializa (find-or-create) a ocorrência de cada conta ativa
 /// (só no mês atual e futuros), depois lê tudo com status/divisão. Ordenado por vencimento.
-pub async fn contas_do_mes(mes_ref: &str, hoje: &str) -> laravel::Result<Vec<ContaDoMes>> {
+pub async fn contas_do_mes(
+    usuario_id: i64,
+    mes_ref: &str,
+    hoje: &str,
+) -> laravel::Result<Vec<ContaDoMes>> {
     if mes_ref >= &hoje[0..7] {
         let ativas =
             db::query!("SELECT id, dia_vencimento, valor_padrao_centavos FROM conta_fixa \
-                        WHERE arquivada_em IS NULL")
+                        WHERE arquivada_em IS NULL AND user_id = {usuario_id}")
                 .select_as::<AtivaCf>()
                 .await?;
 
@@ -143,7 +147,7 @@ pub async fn contas_do_mes(mes_ref: &str, hoje: &str) -> laravel::Result<Vec<Con
          INNER JOIN conta_fixa cf ON cf.id = cm.conta_fixa_id \
          LEFT JOIN categoria cat ON cat.id = cf.categoria_id \
          LEFT JOIN divisao_conta dc ON dc.conta_mensal_id = cm.id \
-         WHERE cm.mes_referencia = {mes_ref} \
+         WHERE cm.mes_referencia = {mes_ref} AND cf.user_id = {usuario_id} \
          GROUP BY cm.id, cf.id, cat.id \
          ORDER BY cm.data_vencimento ASC, cf.descricao COLLATE \"C\" ASC"
     )

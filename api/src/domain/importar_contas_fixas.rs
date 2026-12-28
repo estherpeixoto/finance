@@ -125,16 +125,18 @@ pub fn parse_contas_csv(texto: &str) -> Result<Vec<LinhaContaCsv>, String> {
 /// Importa as linhas: find-or-create por `descricao`. Existente → atualiza valor/dia;
 /// nova → insere. Idempotente. Em transação.
 pub async fn importar_contas_fixas(
+    usuario_id: i64,
     linhas: &[LinhaContaCsv],
 ) -> laravel::Result<ResultadoImportContas> {
     db::transaction(async |_tx| {
         let mut novas = 0;
         let mut atualizadas = 0;
         for l in linhas {
-            let existente =
-                db::query!("SELECT id FROM conta_fixa WHERE descricao = {l.descricao}")
-                    .scalar::<i64>()
-                    .await?;
+            let existente = db::query!(
+                "SELECT id FROM conta_fixa WHERE descricao = {l.descricao} AND user_id = {usuario_id}"
+            )
+            .scalar::<i64>()
+            .await?;
             if let Some(id) = existente {
                 db::query!(
                     "UPDATE conta_fixa SET valor_padrao_centavos = {l.valor_padrao_centavos}, \
@@ -145,8 +147,8 @@ pub async fn importar_contas_fixas(
                 atualizadas += 1;
             } else {
                 db::query!(
-                    "INSERT INTO conta_fixa (descricao, valor_padrao_centavos, dia_vencimento) \
-                     VALUES ({l.descricao}, {l.valor_padrao_centavos}, {l.dia_vencimento})"
+                    "INSERT INTO conta_fixa (user_id, descricao, valor_padrao_centavos, dia_vencimento) \
+                     VALUES ({usuario_id}, {l.descricao}, {l.valor_padrao_centavos}, {l.dia_vencimento})"
                 )
                 .insert()
                 .await?;

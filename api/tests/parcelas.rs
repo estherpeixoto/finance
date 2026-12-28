@@ -1,12 +1,15 @@
+use app::models::User;
 use laravel::db;
 use laravel::testing::prelude::*;
 
 /// Detalhe de um lançamento (parcela): dados da compra, da fatura e o resumo da divisão.
 #[laravel::test]
 async fn detalhe_do_lancamento(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let uid = user.id as i64;
     let cartao_id = db::query!(
-        "INSERT INTO cartao (nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
-         VALUES ('Nubank', '#8a05be', 500000, 3, 10) RETURNING id"
+        "INSERT INTO cartao (user_id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
+         VALUES ({uid}, 'Nubank', '#8a05be', 500000, 3, 10) RETURNING id"
     )
     .scalar::<i64>()
     .await?
@@ -38,6 +41,7 @@ async fn detalhe_do_lancamento(app: Application) -> laravel::Result<()> {
     .unwrap();
 
     app.get(format!("/api/parcelas/{parcela_id}"))
+        .acting_as(&user)
         .await
         .assert_ok()
         .assert_json_path("numero", 1)
@@ -49,6 +53,6 @@ async fn detalhe_do_lancamento(app: Application) -> laravel::Result<()> {
         .assert_json_path("divisao.valorParcelaCentavos", 10000)
         .assert_json_path("divisao.suaParteCentavos", 10000);
 
-    app.get("/api/parcelas/999999").await.assert_not_found();
+    app.get("/api/parcelas/999999").acting_as(&user).await.assert_not_found();
     Ok(())
 }

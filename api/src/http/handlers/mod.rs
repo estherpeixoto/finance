@@ -1,3 +1,4 @@
+pub mod auth;
 pub mod cartoes;
 pub mod categorias;
 pub mod compras;

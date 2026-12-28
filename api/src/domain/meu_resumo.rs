@@ -18,7 +18,7 @@ pub struct MeuResumo {
     pub liquido_centavos: i64,
 }
 
-pub async fn meu_resumo(mes_atual: &str) -> laravel::Result<MeuResumo> {
+pub async fn meu_resumo(usuario_id: i64, mes_atual: &str) -> laravel::Result<MeuResumo> {
     let limite = mes_seguinte(mes_atual);
 
     let devo_faturas = db::query!(
@@ -26,15 +26,17 @@ pub async fn meu_resumo(mes_atual: &str) -> laravel::Result<MeuResumo> {
          FROM parcela pa \
          INNER JOIN fatura f ON f.id = pa.fatura_id \
          INNER JOIN compra c ON c.id = pa.compra_id \
-         WHERE f.paga_em IS NULL AND c.arquivada_em IS NULL"
+         INNER JOIN cartao ca ON ca.id = f.cartao_id \
+         WHERE f.paga_em IS NULL AND c.arquivada_em IS NULL AND ca.user_id = {usuario_id}"
     )
     .scalar::<i64>()
     .await?
     .unwrap_or(0);
 
     let devo_contas = db::query!(
-        "SELECT coalesce(sum(valor_centavos), 0)::bigint FROM conta_mensal \
-         WHERE paga_em IS NULL AND mes_referencia <= {limite}"
+        "SELECT coalesce(sum(cm.valor_centavos), 0)::bigint FROM conta_mensal cm \
+         INNER JOIN conta_fixa cf ON cf.id = cm.conta_fixa_id \
+         WHERE cm.paga_em IS NULL AND cm.mes_referencia <= {limite} AND cf.user_id = {usuario_id}"
     )
     .scalar::<i64>()
     .await?
@@ -45,7 +47,8 @@ pub async fn meu_resumo(mes_atual: &str) -> laravel::Result<MeuResumo> {
          FROM divisao d \
          INNER JOIN parcela pa ON pa.id = d.parcela_id \
          INNER JOIN compra c ON c.id = pa.compra_id \
-         WHERE d.recebido_em IS NULL AND c.arquivada_em IS NULL"
+         INNER JOIN cartao ca ON ca.id = c.cartao_id \
+         WHERE d.recebido_em IS NULL AND c.arquivada_em IS NULL AND ca.user_id = {usuario_id}"
     )
     .scalar::<i64>()
     .await?
@@ -55,7 +58,9 @@ pub async fn meu_resumo(mes_atual: &str) -> laravel::Result<MeuResumo> {
         "SELECT coalesce(sum(dc.valor_centavos), 0)::bigint \
          FROM divisao_conta dc \
          INNER JOIN conta_mensal cm ON cm.id = dc.conta_mensal_id \
-         WHERE dc.recebido_em IS NULL AND cm.mes_referencia <= {limite}"
+         INNER JOIN conta_fixa cf ON cf.id = cm.conta_fixa_id \
+         WHERE dc.recebido_em IS NULL AND cm.mes_referencia <= {limite} \
+               AND cf.user_id = {usuario_id}"
     )
     .scalar::<i64>()
     .await?

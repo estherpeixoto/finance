@@ -2,13 +2,27 @@
 
 > **Caminho principal hoje:** Kubernetes (k3s) no repo de infra `svr01` — build no
 > GitHub Actions (`.github/workflows/build.yml`), imagem no GHCR, manifests em
-> `apps/finance/` do `svr01`. Lá o app fica **exposto público sem proteção na borda**
-> (decisão de 2026-12-24 em `docs/decisoes.md`), diferente do que a seção 4 abaixo sugere.
-> As instruções abaixo são o caminho alternativo bare-host (systemd + proxy).
+> `apps/finance/` do `svr01`. **Atualização (2026-12-28):** o app passou a ter **login e
+> multiusuário** (ver `docs/decisoes.md`), revertendo o "exposto público sem proteção na
+> borda" de 2026-12-24 — a proteção agora é o próprio login, não um basic auth na borda.
+> As instruções abaixo (bare-host, SQLite, "sem login") são do caminho antigo e estão
+> desatualizadas nesse ponto.
+>
+> **Esqueci-senha (Fase A2):** em produção o Secret `finance-secrets` (repo `svr01`)
+> precisa de `MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` num domínio
+> verificado no Resend, `MAIL_FROM_NAME="Minhas Finanças"` (senão o e-mail sai como
+> "Laravel", default de `APP_NAME`), e `FRONT_URL=https://financas.ritualcore.com.br`.
+> Enquanto ficar no `MAIL_MAILER=log` (default), os links de redefinição — válidos — são
+> **escritos no log** em vez de enviados. Os tokens vivem no cache `database` (já in-cluster).
+>
+> **Primeiro acesso:** QA e produção sobem **sem nenhuma conta**. Ninguém consegue logar
+> até rodar, no pod da API, `laravel usuario:criar <email> --nome "..."` (e `laravel
+> dados:adotar <email>` se os dados já estiverem naquele banco). O deploy k3s roda o
+> `migrate` sozinho (initContainer); o `compose` de dev **não** — ver `plano.md`.
 
-App pessoal, uso individual, **sem login**. A proteção de acesso fica na camada de
-infraestrutura (proxy reverso + HTTPS). O build é um servidor Node (Nitro) com SQLite em
-arquivo.
+App pessoal; **desde 2026-12-28 tem login/multiusuário** (as menções a "sem login" abaixo são
+do caminho antigo). O build atual é a API Rust/Postgres + o front Nuxt (ver as fases K* e A em
+`docs/plano.md`); a descrição Node/SQLite abaixo é histórica.
 
 ## Pré-requisitos na máquina de produção
 

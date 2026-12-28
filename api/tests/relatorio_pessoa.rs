@@ -5,15 +5,20 @@ use app::domain::divisao_conta::{criar_divisao_conta, totais_por_pessoa_contas};
 use app::domain::fatura::fatura_aberta;
 use app::domain::relatorio_pessoa::relatorio_da_pessoa;
 use app::domain::validacao::DadosCompra;
+use app::models::User;
 use laravel::db;
 use laravel::testing::prelude::*;
 
 const MES: &str = "2026-12";
 
-async fn inserir_cartao() -> laravel::Result<i64> {
+async fn novo_uid() -> laravel::Result<i64> {
+    Ok(User::factory().create().await?.id as i64)
+}
+
+async fn inserir_cartao(uid: i64) -> laravel::Result<i64> {
     Ok(db::query!(
-        "INSERT INTO cartao (nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
-         VALUES ('Cartão Teste', '#000000', 1000000, 1, 10) RETURNING id"
+        "INSERT INTO cartao (user_id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
+         VALUES ({uid}, 'Cartão Teste', '#000000', 1000000, 1, 10) RETURNING id"
     )
     .scalar::<i64>()
     .await?
@@ -27,15 +32,17 @@ async fn inserir_categoria(nome: &str) -> laravel::Result<i64> {
         .unwrap())
 }
 
-async fn inserir_pessoa(nome: &str) -> laravel::Result<i64> {
-    Ok(db::query!("INSERT INTO pessoa (nome) VALUES ({nome}) RETURNING id")
+async fn inserir_pessoa(uid: i64, nome: &str) -> laravel::Result<i64> {
+    Ok(db::query!("INSERT INTO pessoa (user_id, nome) VALUES ({uid}, {nome}) RETURNING id")
         .scalar::<i64>()
         .await?
         .unwrap())
 }
 
 /// Compra 1x na fatura do `hoje`, dividida com a pessoa. Devolve (compra_id, divisao_id).
+#[allow(clippy::too_many_arguments)]
 async fn dividir_compra(
+    uid: i64,
     cartao: i64,
     cat: i64,
     hoje: &str,
@@ -58,7 +65,7 @@ async fn dividir_compra(
         .scalar::<i64>()
         .await?
         .unwrap();
-    let divisao = criar_divisao(parcela_id, Some(pessoa), None, valor).await?;
+    let divisao = criar_divisao(uid, parcela_id, Some(pessoa), None, valor).await?;
     Ok((compra.id, divisao.id))
 }
 
@@ -74,42 +81,43 @@ async fn total_bate_com_as_funcoes_de_total_e_so_itens_em_aberto(
     app: Application,
 ) -> laravel::Result<()> {
     let _ = &app;
-    let cartao = inserir_cartao().await?;
+    let uid = novo_uid().await?;
+    let cartao = inserir_cartao(uid).await?;
     let cat = inserir_categoria("Outros").await?;
-    let maria = inserir_pessoa("Maria").await?;
-    let joao = inserir_pessoa("João").await?;
+    let maria = inserir_pessoa(uid, "Maria").await?;
+    let joao = inserir_pessoa(uid, "João").await?;
 
     // (1) incluído: fatura do mês atual, em aberto.
-    dividir_compra(cartao, cat, "2026-12-01", "Jantar", 20000, maria, 10000).await?;
+    dividir_compra(uid, cartao, cat, "2026-12-01", "Jantar", 20000, maria, 10000).await?;
     // (2) excluído: divisão recebida.
-    let (_c, recebida) = dividir_compra(cartao, cat, "2026-12-01", "Uber pago", 9000, maria, 5000).await?;
+    let (_c, recebida) = dividir_compra(uid, cartao, cat, "2026-12-01", "Uber pago", 9000, maria, 5000).await?;
     marcar_recebido(recebida, true).await?;
     // (3) excluído: compra arquivada.
-    let (arq, _d) = dividir_compra(cartao, cat, "2026-12-01", "Estorno", 7000, maria, 7000).await?;
+    let (arq, _d) = dividir_compra(uid, cartao, cat, "2026-12-01", "Estorno", 7000, maria, 7000).await?;
     arquivar_compra(arq, true).await?;
     // (4) incluído: fatura de mês futuro.
-    dividir_compra(cartao, cat, "2027-03-01", "Passagem", 6000, maria, 3000).await?;
+    dividir_compra(uid, cartao, cat, "2027-03-01", "Passagem", 6000, maria, 3000).await?;
 
     // (5) incluído: conta da casa do mês atual.
-    db::query!("INSERT INTO conta_fixa (descricao, valor_padrao_centavos, dia_vencimento) \
-                VALUES ('Luz', 20000, 20)")
+    db::query!("INSERT INTO conta_fixa (user_id, descricao, valor_padrao_centavos, dia_vencimento) \
+                VALUES ({uid}, 'Luz', 20000, 20)")
         .insert()
         .await?;
-    let luz_dez = contas_do_mes("2026-12", "2026-12-01").await?[0].id;
-    criar_divisao_conta(luz_dez, Some(maria), None, 8000).await?;
+    let luz_dez = contas_do_mes(uid, "2026-12", "2026-12-01").await?[0].id;
+    criar_divisao_conta(uid, luz_dez, Some(maria), None, 8000).await?;
     // (6) incluído (mês seguinte): carry-forward copia a divisão.
-    contas_do_mes("2027-01", "2027-01-01").await?;
+    contas_do_mes(uid, "2027-01", "2027-01-01").await?;
     // (7) excluído (+2).
-    contas_do_mes("2027-02", "2027-02-01").await?;
+    contas_do_mes(uid, "2027-02", "2027-02-01").await?;
     // (8) outra pessoa.
-    dividir_compra(cartao, cat, "2026-12-01", "Coisa do João", 5000, joao, 2500).await?;
+    dividir_compra(uid, cartao, cat, "2026-12-01", "Coisa do João", 5000, joao, 2500).await?;
 
     let rel = relatorio_da_pessoa(maria, MES).await?;
     assert_eq!(rel.total_centavos, 29000); // 10000 + 3000 + 8000 + 8000
 
     let total_cartao =
-        totais_por_pessoa().await?.into_iter().find(|t| t.pessoa_id == maria).unwrap().a_receber_centavos;
-    let total_conta = totais_por_pessoa_contas(MES)
+        totais_por_pessoa(uid).await?.into_iter().find(|t| t.pessoa_id == maria).unwrap().a_receber_centavos;
+    let total_conta = totais_por_pessoa_contas(uid, MES)
         .await?
         .into_iter()
         .find(|t| t.pessoa_id == maria)

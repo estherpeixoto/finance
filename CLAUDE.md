@@ -1,6 +1,6 @@
 # Minhas Finanças
 
-App web/mobile (PWA) pessoal para gerenciar faturas de cartão de crédito. Uso individual, sem multiusuário.
+App web/mobile (PWA) para gerenciar faturas de cartão de crédito. **Multiusuário com login** (sessão por cookie; cada usuário vê só os seus dados). Contas são criadas por comando de console (`usuario:criar`), sem cadastro público. Reversão registrada em `docs/decisoes.md` (2026-12-28).
 
 ## Stack
 

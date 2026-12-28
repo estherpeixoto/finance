@@ -1,5 +1,6 @@
 //! Handlers do recurso fatura (espelha `server/api/faturas/*`).
 
+use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::prelude::*;
 use serde::Serialize;
@@ -9,8 +10,10 @@ use crate::domain::datas::hoje_em_sao_paulo;
 use crate::domain::fatura::{
     LancamentoDaFatura, lancamentos_da_fatura, status_fatura, total_fatura,
 };
+use crate::domain::posse;
 use crate::domain::registros::Fatura;
 use crate::domain::validacao::validar_datas_fatura;
+use crate::models::User;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,7 +57,11 @@ async fn obter_fatura(id: i64) -> laravel::Result<Fatura> {
 }
 
 /// Detalhe de uma fatura: status derivado, total, cartão e lançamentos.
-pub async fn show(Params(id): Params<i64>) -> laravel::Result<Json<FaturaDetalhe>> {
+pub async fn show(
+    user: Authenticated<User>,
+    Params(id): Params<i64>,
+) -> laravel::Result<Json<FaturaDetalhe>> {
+    posse::fatura(id, user.id as i64).await?;
     let fatura = obter_fatura(id).await?;
     let cartao = db::query!("SELECT id, nome, cor FROM cartao WHERE id = {fatura.cartao_id}")
         .select_one_as::<CartaoResumoRow>()
@@ -78,7 +85,12 @@ pub async fn show(Params(id): Params<i64>) -> laravel::Result<Json<FaturaDetalhe
 }
 
 /// Edita as datas de fechamento/vencimento (não altera mes_referencia).
-pub async fn update(Params(id): Params<i64>, request: Request) -> laravel::Result<Json<Fatura>> {
+pub async fn update(
+    user: Authenticated<User>,
+    Params(id): Params<i64>,
+    request: Request,
+) -> laravel::Result<Json<Fatura>> {
+    posse::fatura(id, user.id as i64).await?;
     let corpo: Value = request.json()?;
     let dados = validar_datas_fatura(&corpo).map_err(|erro| laravel::abort_with(400, erro))?;
 
@@ -96,7 +108,12 @@ pub async fn update(Params(id): Params<i64>, request: Request) -> laravel::Resul
 }
 
 /// Marca/desmarca a fatura como paga. Body: `{ "paga": true|false }`.
-pub async fn pagamento(Params(id): Params<i64>, request: Request) -> laravel::Result<Json<Fatura>> {
+pub async fn pagamento(
+    user: Authenticated<User>,
+    Params(id): Params<i64>,
+    request: Request,
+) -> laravel::Result<Json<Fatura>> {
+    posse::fatura(id, user.id as i64).await?;
     let corpo: Value = request.json()?;
     let paga = corpo
         .get("paga")

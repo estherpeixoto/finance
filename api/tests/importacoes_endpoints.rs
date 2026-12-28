@@ -1,5 +1,6 @@
 //! Smoke HTTP dos endpoints de importação (`/api/importadores`, `/api/importacoes`).
 
+use app::models::User;
 use laravel::db;
 use laravel::testing::prelude::*;
 
@@ -21,10 +22,10 @@ fn base64_encode(bytes: &[u8]) -> String {
     out
 }
 
-async fn inserir_cartao() -> laravel::Result<i64> {
+async fn inserir_cartao(uid: i64) -> laravel::Result<i64> {
     Ok(db::query!(
-        "INSERT INTO cartao (nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
-         VALUES ('Nubank', '#8a05be', 500000, 3, 14) RETURNING id"
+        "INSERT INTO cartao (user_id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
+         VALUES ({uid}, 'Nubank', '#8a05be', 500000, 3, 14) RETURNING id"
     )
     .scalar::<i64>()
     .await?
@@ -33,8 +34,9 @@ async fn inserir_cartao() -> laravel::Result<i64> {
 
 #[laravel::test]
 async fn lista_bancos_suportados(app: Application) -> laravel::Result<()> {
-    let _ = &app;
+    let user = User::factory().create().await?;
     app.get("/api/importadores")
+        .acting_as(&user)
         .await
         .assert_ok()
         .assert_json_count(3)
@@ -45,9 +47,11 @@ async fn lista_bancos_suportados(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn importa_csv_e_depois_deduplica(app: Application) -> laravel::Result<()> {
-    let cartao = inserir_cartao().await?;
+    let user = User::factory().create().await?;
+    let cartao = inserir_cartao(user.id as i64).await?;
 
     app.post("/api/importacoes")
+        .acting_as(&user)
         .json(json!({
             "origem": "nubank",
             "cartaoId": cartao,
@@ -60,6 +64,7 @@ async fn importa_csv_e_depois_deduplica(app: Application) -> laravel::Result<()>
 
     // Reimportar o mesmo extrato não duplica.
     app.post("/api/importacoes")
+        .acting_as(&user)
         .json(json!({
             "origem": "nubank",
             "cartaoId": cartao,
@@ -74,13 +79,15 @@ async fn importa_csv_e_depois_deduplica(app: Application) -> laravel::Result<()>
 
 #[laravel::test]
 async fn importa_xlsx_itau_com_vencimento_detectado(app: Application) -> laravel::Result<()> {
-    let cartao = inserir_cartao().await?;
+    let user = User::factory().create().await?;
+    let cartao = inserir_cartao(user.id as i64).await?;
     let bytes =
         std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/itau-exemplo.xlsx"))
             .unwrap();
 
     // Sem `vencimento` no corpo: a planilha do Itaú o traz (binário em base64).
     app.post("/api/importacoes")
+        .acting_as(&user)
         .json(json!({ "origem": "itau", "cartaoId": cartao, "conteudo": base64_encode(&bytes) }))
         .await
         .assert_ok()
@@ -92,15 +99,18 @@ async fn importa_xlsx_itau_com_vencimento_detectado(app: Application) -> laravel
 
 #[laravel::test]
 async fn rejeita_banco_desconhecido_e_arquivo_vazio(app: Application) -> laravel::Result<()> {
-    let cartao = inserir_cartao().await?;
+    let user = User::factory().create().await?;
+    let cartao = inserir_cartao(user.id as i64).await?;
 
     app.post("/api/importacoes")
+        .acting_as(&user)
         .json(json!({ "origem": "bradesco", "cartaoId": cartao, "conteudo": CSV }))
         .await
         .assert_status(400)
         .assert_json_path("message", "Banco não suportado");
 
     app.post("/api/importacoes")
+        .acting_as(&user)
         .json(json!({ "origem": "nubank", "cartaoId": cartao, "conteudo": "   " }))
         .await
         .assert_status(400)

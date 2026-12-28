@@ -1,13 +1,21 @@
 //! Handlers do recurso divisão (espelha `server/api/divisoes/*`).
 
+use laravel::auth::Authenticated;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::domain::divisao::{atualizar_divisao, marcar_recebido, remover_divisao};
+use crate::domain::posse;
 use crate::domain::registros::Divisao;
+use crate::models::User;
 
 /// Atualiza o valor de uma divisão: `{ valorCentavos }`.
-pub async fn update(Params(id): Params<i64>, request: Request) -> laravel::Result<Json<Divisao>> {
+pub async fn update(
+    user: Authenticated<User>,
+    Params(id): Params<i64>,
+    request: Request,
+) -> laravel::Result<Json<Divisao>> {
+    posse::divisao(id, user.id as i64).await?;
     let corpo: Value = request.json()?;
     let valor_centavos = corpo
         .get("valorCentavos")
@@ -19,16 +27,19 @@ pub async fn update(Params(id): Params<i64>, request: Request) -> laravel::Resul
 }
 
 /// Remove uma divisão.
-pub async fn destroy(Params(id): Params<i64>) -> laravel::Result<Json<Value>> {
+pub async fn destroy(user: Authenticated<User>, Params(id): Params<i64>) -> laravel::Result<Json<Value>> {
+    posse::divisao(id, user.id as i64).await?;
     remover_divisao(id).await?;
     Ok(Json(json!({ "ok": true })))
 }
 
 /// Marca/desmarca uma divisão como recebida: `{ recebido: true|false }`.
 pub async fn recebimento(
+    user: Authenticated<User>,
     Params(id): Params<i64>,
     request: Request,
 ) -> laravel::Result<Json<Divisao>> {
+    posse::divisao(id, user.id as i64).await?;
     let corpo: Value = request.json()?;
     let recebido = corpo
         .get("recebido")

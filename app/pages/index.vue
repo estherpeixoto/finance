@@ -35,6 +35,8 @@ interface Resumo {
 
 const { data: cartoes } = await useFetch<Cartao[]>('/api/cartoes', { default: () => [] })
 const { cartaoId, definir } = useCartaoSelecionado()
+// Repassa o cookie de sessão no SSR (escopado por requisição; nada de global).
+const api = useRequestFetch()
 
 // Garante que o cartão selecionado existe na lista; senão, cai no primeiro.
 function normalizarSelecao() {
@@ -79,7 +81,7 @@ const percentualDisponivel = computed(() => {
 })
 
 async function carregarResumo(id: number) {
-  resumo.value = await $fetch<Resumo>(`/api/cartoes/${id}/resumo`)
+  resumo.value = await api<Resumo>(`/api/cartoes/${id}/resumo`)
 }
 
 watch(cartaoId, (id) => {

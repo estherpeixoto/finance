@@ -10,5 +10,10 @@ export default defineEventHandler(async (event) => {
 
   const target = process.env.API_PROXY_TARGET || 'http://127.0.0.1:8000'
   // Repassa caminho + query; o grupo `api` do Laravel Rust já tem o prefixo /api.
-  return proxyRequest(event, `${target}${url.pathname}${url.search}`)
+  // `accept: application/json` força o contrato JSON: sem ele, o guest cairia num
+  // redirect do `Authenticate`/`attempt` (em vez de 401/422 JSON) e o front leria
+  // como sucesso. O h3 mescla este header sobre os repassados (cookie/Sec-Fetch-* seguem).
+  return proxyRequest(event, `${target}${url.pathname}${url.search}`, {
+    headers: { accept: 'application/json' },
+  })
 })

@@ -5,8 +5,13 @@ use app::domain::divisao::{criar_divisao, divisoes_da_parcela};
 use app::domain::fatura::{lancamentos_da_fatura, obter_fatura_do_vencimento, total_fatura};
 use app::domain::importacao::{DadosImportacao, importar_lancamentos};
 use app::domain::importador::parse_nubank;
+use app::models::User;
 use laravel::db;
 use laravel::testing::prelude::*;
+
+async fn novo_uid() -> laravel::Result<i64> {
+    Ok(User::factory().create().await?.id as i64)
+}
 
 #[derive(db::FromRow)]
 struct Chave {
@@ -20,10 +25,10 @@ const CSV: &str = "date,title,amount
 
 1158,10";
 
-async fn inserir_cartao() -> laravel::Result<i64> {
+async fn inserir_cartao(uid: i64) -> laravel::Result<i64> {
     Ok(db::query!(
-        "INSERT INTO cartao (nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
-         VALUES ('Nubank', '#8a05be', 500000, 3, 14) RETURNING id"
+        "INSERT INTO cartao (user_id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
+         VALUES ({uid}, 'Nubank', '#8a05be', 500000, 3, 14) RETURNING id"
     )
     .scalar::<i64>()
     .await?
@@ -43,7 +48,8 @@ async fn importar(cartao_id: i64) -> laravel::Result<app::domain::importacao::Re
 #[laravel::test]
 async fn cria_um_lancamento_por_linha_na_fatura_do_vencimento(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    let cartao = inserir_cartao().await?;
+    let uid = novo_uid().await?;
+    let cartao = inserir_cartao(uid).await?;
     let r = importar(cartao).await?;
     assert_eq!(r.importados, 3);
     assert_eq!(r.duplicados, 0);
@@ -77,7 +83,8 @@ async fn cria_um_lancamento_por_linha_na_fatura_do_vencimento(app: Application) 
 #[laravel::test]
 async fn reimportar_o_mesmo_extrato_nao_duplica(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    let cartao = inserir_cartao().await?;
+    let uid = novo_uid().await?;
+    let cartao = inserir_cartao(uid).await?;
     importar(cartao).await?;
     let segunda = importar(cartao).await?;
     assert_eq!(segunda.importados, 0);
@@ -91,7 +98,8 @@ async fn reimportar_o_mesmo_extrato_nao_duplica(app: Application) -> laravel::Re
 #[laravel::test]
 async fn renomear_o_nome_fantasia_sobrevive_a_reimportacao(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    let cartao = inserir_cartao().await?;
+    let uid = novo_uid().await?;
+    let cartao = inserir_cartao(uid).await?;
     importar(cartao).await?;
 
     let alvo = db::query!(
@@ -125,7 +133,8 @@ async fn renomear_o_nome_fantasia_sobrevive_a_reimportacao(app: Application) -> 
 #[laravel::test]
 async fn reimportar_preserva_as_divisoes_de_uma_parcela(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    let cartao = inserir_cartao().await?;
+    let uid = novo_uid().await?;
+    let cartao = inserir_cartao(uid).await?;
     importar(cartao).await?;
 
     let fatura = obter_fatura_do_vencimento(cartao, "2027-01-14").await?;
@@ -134,7 +143,7 @@ async fn reimportar_preserva_as_divisoes_de_uma_parcela(app: Application) -> lar
         .into_iter()
         .find(|l| l.descricao == "Economart")
         .unwrap();
-    criar_divisao(economart.parcela_id, None, Some("Amiga"), 10000).await?;
+    criar_divisao(uid, economart.parcela_id, None, Some("Amiga"), 10000).await?;
 
     let segunda = importar(cartao).await?;
     assert_eq!(segunda.importados, 0);
@@ -157,7 +166,8 @@ async fn reimportar_preserva_as_divisoes_de_uma_parcela(app: Application) -> lar
 async fn inter_parcelas_seguintes_nao_colidem_na_dedup(app: Application) -> laravel::Result<()> {
     use app::domain::importador::parse_inter;
     let _ = &app;
-    let cartao = inserir_cartao().await?;
+    let uid = novo_uid().await?;
+    let cartao = inserir_cartao(uid).await?;
     let cabecalho = "\"Data\",\"Lançamento\",\"Categoria\",\"Tipo\",\"Valor\"";
     let linha = |p: i64| {
         format!(
@@ -211,7 +221,8 @@ async fn inter_parcelas_seguintes_nao_colidem_na_dedup(app: Application) -> lara
 #[laravel::test]
 async fn reimportar_nao_ressuscita_um_lancamento_arquivado(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    let cartao = inserir_cartao().await?;
+    let uid = novo_uid().await?;
+    let cartao = inserir_cartao(uid).await?;
     importar(cartao).await?;
 
     let fatura = obter_fatura_do_vencimento(cartao, "2027-01-14").await?;

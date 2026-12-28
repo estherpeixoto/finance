@@ -17,6 +17,8 @@ const eu = ref<MeuResumo | null>(null)
 const novoNome = ref('')
 const salvando = ref(false)
 const erro = ref<string | null>(null)
+// Repassa o cookie de sessão no SSR (escopado por requisição; nada de global).
+const api = useRequestFetch()
 
 function mensagemErro(e: unknown, padrao: string): string {
   const err = e as { data?: { statusMessage?: string, message?: string } }
@@ -25,8 +27,8 @@ function mensagemErro(e: unknown, padrao: string): string {
 
 async function carregar() {
   const [lista, meu] = await Promise.all([
-    $fetch<PessoaResumo[]>('/api/pessoas/resumo'),
-    $fetch<MeuResumo>('/api/pessoas/eu'),
+    api<PessoaResumo[]>('/api/pessoas/resumo'),
+    api<MeuResumo>('/api/pessoas/eu'),
   ])
   pessoas.value = lista
   eu.value = meu

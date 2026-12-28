@@ -1,4 +1,5 @@
 use app::domain::importar_contas_fixas::{importar_contas_fixas, parse_contas_csv};
+use app::models::User;
 use laravel::db;
 use laravel::testing::prelude::*;
 
@@ -43,8 +44,9 @@ fn erro_em_linha_malformada() {
 #[laravel::test]
 async fn cria_templates_novos(app: Application) -> laravel::Result<()> {
     let _ = &app;
+    let uid = User::factory().create().await?.id as i64;
     let linhas = parse_contas_csv("Aluguel;1800,00;10\nLuz;210,00;20").unwrap();
-    let r = importar_contas_fixas(&linhas).await?;
+    let r = importar_contas_fixas(uid, &linhas).await?;
     assert_eq!((r.novas, r.atualizadas, r.total), (2, 0, 2));
     assert_eq!(
         db::query!("SELECT count(*)::bigint FROM conta_fixa").scalar::<i64>().await?.unwrap(),
@@ -56,8 +58,9 @@ async fn cria_templates_novos(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn reimportar_atualiza_o_template(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    importar_contas_fixas(&parse_contas_csv("Aluguel;1800,00;10").unwrap()).await?;
-    let r = importar_contas_fixas(&parse_contas_csv("Aluguel;1850,00;12").unwrap()).await?;
+    let uid = User::factory().create().await?.id as i64;
+    importar_contas_fixas(uid, &parse_contas_csv("Aluguel;1800,00;10").unwrap()).await?;
+    let r = importar_contas_fixas(uid, &parse_contas_csv("Aluguel;1850,00;12").unwrap()).await?;
     assert_eq!((r.novas, r.atualizadas, r.total), (0, 1, 1));
 
     let qtd = db::query!("SELECT count(*)::bigint FROM conta_fixa WHERE descricao = 'Aluguel'")

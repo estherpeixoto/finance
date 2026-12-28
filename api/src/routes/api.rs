@@ -1,13 +1,28 @@
+use laravel::auth::Authenticate;
 use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::{
-    cartoes, categorias, compras, contas, contas_fixas, contas_mensais, divisoes, divisoes_conta,
-    faturas, importacoes, importadores, parcelas, pessoas,
+    auth, cartoes, categorias, compras, contas, contas_fixas, contas_mensais, divisoes,
+    divisoes_conta, faturas, importacoes, importadores, parcelas, pessoas,
 };
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
+
+    // Autenticação (públicas: sem o guard).
+    route.post("/login", auth::login);
+    route.post("/logout", auth::logout);
+    route.post("/esqueci-senha", auth::esqueci_senha);
+    route.post("/redefinir-senha", auth::redefinir_senha);
+
+    // Tudo abaixo exige sessão (guest em rota JSON → 401).
+    route.middleware(Authenticate).group(protegidas);
+}
+
+/// Rotas de domínio, todas atrás do `Authenticate`.
+fn protegidas(route: &mut Router) {
+    route.get("/me", auth::me);
 
     // Cartões
     route.get("/cartoes", cartoes::index);

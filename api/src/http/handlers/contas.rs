@@ -1,5 +1,6 @@
 //! Handlers do recurso contas do mês (espelha `server/api/contas/*`).
 
+use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::prelude::*;
 use serde::Serialize;
@@ -8,6 +9,7 @@ use serde_json::{Value, json};
 use crate::domain::conta_fixa::{ContaDoMes, TotaisDoMes, contas_do_mes, totais_do_mes};
 use crate::domain::datas::hoje_em_sao_paulo;
 use crate::domain::importar_contas_fixas::{importar_contas_fixas, parse_contas_csv};
+use crate::models::User;
 
 #[laravel::query]
 pub struct ContasQuery {
@@ -32,14 +34,17 @@ fn eh_mes(s: &str) -> bool {
 
 /// Contas (ocorrências) de um mês `YYYY-MM` (padrão: mês de hoje em SP). Gera as
 /// ocorrências do mês se ainda não existirem (lazy, idempotente).
-pub async fn index(Query(q): Query<ContasQuery>) -> laravel::Result<Json<ContasResposta>> {
+pub async fn index(
+    user: Authenticated<User>,
+    Query(q): Query<ContasQuery>,
+) -> laravel::Result<Json<ContasResposta>> {
     let hoje = hoje_em_sao_paulo()?;
     let mes = match q.mes {
         Some(ref s) if eh_mes(s) => s.clone(),
         _ => hoje[0..7].to_string(),
     };
 
-    let contas = contas_do_mes(&mes, &hoje).await?;
+    let contas = contas_do_mes(user.id as i64, &mes, &hoje).await?;
     let totais = totais_do_mes(&contas);
     Ok(Json(ContasResposta { mes, contas, totais }))
 }
@@ -51,7 +56,8 @@ struct DescRow {
 
 /// Importa contas fixas de um CSV. Sem `confirmar`: devolve a prévia (novas/vinculadas),
 /// sem gravar. Com `confirmar: true`: grava (find-or-create por descrição).
-pub async fn importacao(request: Request) -> laravel::Result<Json<Value>> {
+pub async fn importacao(user: Authenticated<User>, request: Request) -> laravel::Result<Json<Value>> {
+    let uid = user.id as i64;
     let corpo: Value = request.json()?;
     let conteudo = corpo.get("conteudo").and_then(|v| v.as_str()).unwrap_or("");
     if conteudo.trim().is_empty() {
@@ -63,9 +69,9 @@ pub async fn importacao(request: Request) -> laravel::Result<Json<Value>> {
         return Err(laravel::abort_with(400, "Nenhuma conta reconhecida no arquivo"));
     }
 
-    // conta_fixa é pequena; lê todas as descrições e classifica em memória.
+    // conta_fixa é pequena; lê as descrições do usuário e classifica em memória.
     let existentes: std::collections::HashSet<String> =
-        db::query!("SELECT descricao FROM conta_fixa")
+        db::query!("SELECT descricao FROM conta_fixa WHERE user_id = {uid}")
             .select_as::<DescRow>()
             .await?
             .into_iter()
@@ -96,7 +102,7 @@ pub async fn importacao(request: Request) -> laravel::Result<Json<Value>> {
         })));
     }
 
-    let resultado = importar_contas_fixas(&linhas).await?;
+    let resultado = importar_contas_fixas(uid, &linhas).await?;
     Ok(Json(json!({
         "preview": false,
         "novas": resultado.novas,
