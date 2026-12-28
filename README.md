@@ -40,8 +40,8 @@ Duas imagens no GHCR, buildadas pelo GitHub Actions
 - `ghcr.io/estherpeixoto/finance-api` — API em Rust (`api/Containerfile`).
 
 O cluster k3s só puxa as imagens; os manifests e o deploy ficam no repositório de
-infra `svr01`. Em produção o Postgres é **externo ao cluster** (ver as fases K* em
-[`docs/plano.md`](docs/plano.md)).
+infra `svr01`. O Postgres roda **dentro do cluster** (app `finance-postgres`, com PVC e backup
+diário), uma instância por namespace (ver as fases K* em [`docs/plano.md`](docs/plano.md)).
 
 Build local de uma imagem (ex.: frontend):
 

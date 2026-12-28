@@ -195,14 +195,15 @@ Nuxt como só frontend. Detalhes e armadilhas em `docs/decisoes.md` e no plano a
 
 Alvo: VPS Hostinger/SP single-node (k3s + Traefik + cert-manager), manifests no repo
 `svr01`. Decisões fixadas: **Rust vai a produção** (QA é só o teste-antes); **Postgres
-externo ao cluster, na própria VPS, fora do k8s** (um servidor, bancos `finance_qa` e
-`finance_prod`, SP, BRL, sempre ligado, backup por quem opera); **frontend e API
-stateless no k8s**; **dois apps** `apps/finance-front` e `apps/finance-api` (o monólito
-SQLite legado `apps/finance` fica intocado em produção até K4); **duas imagens** GHCR
-(`finance` = front, `finance-api` = Rust). Conexão pod→banco via `DATABASE_URL` (Secret)
-para o endereço interno do nó; `pg_hba` libera a CNI (`10.42.0.0/16`) e o ufw mantém 5432
-fora da internet. Divisão: eu produzo Containerfiles/manifests/CI/scripts; comandos na
-VPS/cluster (subir o Postgres, criar Secrets, `promote.sh`) são executados pela Esther.
+dentro do cluster** (app `finance-postgres`, uma instância por namespace: Deployment
+single-replica `Recreate` + PVC `local-path` + Service ClusterIP + CronJob de `pg_dump`
+diário; imagem fixa `postgres:17-alpine` pela ICU `pt-BR-x-icu`); **frontend e API
+stateless**; **três apps** `apps/finance-front`, `apps/finance-api` e `apps/finance-postgres`
+(o monólito SQLite legado `apps/finance` fica intocado em produção até K4); **duas imagens**
+GHCR (`finance` = front, `finance-api` = Rust; o Postgres usa imagem pública). Conexão
+pod→banco via `DATABASE_URL` (Secret `finance-secrets`) para `finance-postgres:5432/finance`.
+Divisão: eu produzo Containerfiles/manifests/CI/scripts; comandos no cluster (subir o
+Postgres, criar o Secret, `promote.sh`) são executados pela Esther.
 
 ## Fase K0 — repo finance: imagens + CI ✅
 - [x] `api/Containerfile` de produção (multi-stage release; runtime bookworm-slim; `api serve`)
@@ -215,19 +216,19 @@ VPS/cluster (subir o Postgres, criar Secrets, `promote.sh`) são executados pela
 - [x] **TrustHosts**: liga em `production` e bloqueia (400 HTML) todo host fora do confiável. O proxy do Nitro (h3) descarta o `Host` do navegador (manda `finance-api:8000`), mas o `TrustHosts` usa `request::origin`, que honra `X-Forwarded-Host` (o Traefik injeta o domínio público) quando o `TrustProxies` confia no peer — e o default do peer em k3s (10.42.x) é incerto. **Fix: `middleware.trust_hosts(["*"])` em `app.rs`** (API é ClusterIP sem ingress e não gera URLs absolutas; o proxy é o único cliente). Robusto e sem depender de `APP_URL`/`TrustProxies`. `/up` é isento (probes OK).
 - [x] `api migrate` **precisa `--force`** em produção (não-interativo); tem `--seed`. Comando do initContainer: **`api migrate --seed --force`** (14 migrations + seed → 6 categorias, idempotente).
 
-## Fase K2 — Postgres no host + manifests + ensaio no kind
-- [ ] (VPS) `postgres:17-alpine` no host via podman/quadlet; `pg_hba` p/ `10.42.0.0/16`; `finance_qa`/`finance_prod` com ICU; ufw mantém 5432 interno
+## Fase K2 — Postgres in-cluster + manifests + ensaio no kind
+- [ ] (svr01) `apps/finance-postgres`: Deployment `Recreate` + PVC `local-path` + Service ClusterIP `finance-postgres:5432` + CronJob de `pg_dump`; imagem `postgres:17-alpine` com ICU `pt-BR`
 - [ ] (svr01) `apps/finance-api`: Deployment stateless + Service ClusterIP:8000 (sem ingress); initContainer `api migrate --seed --force`; env `APP_ENV=production`, `APP_DEBUG=false`; `APP_KEY`/`DATABASE_URL` por Secret
 - [ ] (svr01) `apps/finance-front`: Deployment + Service + Ingress `qa.financas.ritualcore.com.br` + redirect; env `API_PROXY_TARGET=http://finance-api:8000` (default do middleware é `127.0.0.1:8000`, quebra no pod); probes fora de `/`, API em `/up`
-- [ ] `DATABASE_URL` por Secret (sem Service de DB — RBAC de qa não tem `endpoints`); limites de RAM enxutos
+- [ ] `DATABASE_URL`/`APP_KEY` por Secret `finance-secrets` (mesmo Secret guarda a `POSTGRES_PASSWORD`); limites de RAM enxutos
 - [ ] Buildar/rodar a imagem do **front** (`Containerfile` raiz, não buildada desde a remoção do backend) e testar o proxy ponta a ponta até a API (`/` e `/api/**` com headers de navegador + `X-Forwarded-*`)
 - [ ] Ensaio no lab `kind`
 
 ## Fase K3 — deploy automático em QA
-- [ ] Secrets de qa (`APP_KEY`, `DATABASE_URL`→`finance_qa`) criados à mão
+- [ ] Secret `finance-secrets` no ns `qa` (à mão, kubeconfig admin) + subir o `finance-postgres`
 - [ ] Push em `develop` → 2 imagens → `deploy-qa` dos 2 apps → validar ponta a ponta em `qa.financas...` (TLS + dados sintéticos)
 
 ## Fase K4 — produção
-- [ ] `promote.sh` dos 2 apps; Secrets de prod (`finance_prod`, começa do zero: seed + re-import)
+- [ ] Secret no ns `production` + `finance-postgres`; `promote.sh` dos 2 apps (começa do zero: seed + re-import)
 - [ ] Ingress `financas.ritualcore.com.br`; aposentar o monólito legado `apps/finance`
-- [ ] `pg_dump` cron no host (os dois bancos)
+- [ ] Backup: o CronJob do `finance-postgres` já faz `pg_dump` diário (copiar o PVC pra fora do nó)
