@@ -1,5 +1,6 @@
 # Uso: `podman-compose up -d --build`  (ou `docker compose ...`)
-# O banco SQLite persiste no volume `financas-data`.
+# Sobe só o frontend (Nuxt). O backend é a API em Rust + Postgres, provisionados
+# à parte (k3s). Defina API_PROXY_TARGET apontando para a API.
 services:
   app:
     build:
@@ -10,12 +11,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      DATABASE_PATH: /app/.data/app.sqlite
       NITRO_HOST: 0.0.0.0
       NITRO_PORT: "3000"
-    volumes:
-      - financas-data:/app/.data
+      API_PROXY_TARGET: ${API_PROXY_TARGET:-http://127.0.0.1:8000}
     restart: unless-stopped
-
-volumes:
-  financas-data:

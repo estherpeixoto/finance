@@ -1,8 +1,9 @@
-# Build e push da imagem do finance no GHCR. O k3s na VPS so puxa a imagem.
+# Build e push das imagens do finance no GHCR. O k3s na VPS só puxa as imagens.
+# Duas imagens (frontend Nuxt + API em Rust), uma por entrada da matriz.
 #
-#   develop  -> :<sha> e :develop, depois dispara o deploy em QA no svr01
-#   main     -> :main-<sha7>      (nao sobe; a infra promove com promote.sh)
-#   tag v*   -> :vX.Y.Z           (nao sobe; a infra promove)
+#   develop  -> :<sha> e :develop, depois dispara o deploy em QA no svr01 (um por app)
+#   main     -> :main-<sha7>      (não sobe; a infra promove com promote.sh)
+#   tag v*   -> :vX.Y.Z           (não sobe; a infra promove)
 name: build
 
 on:
@@ -10,20 +11,31 @@ on:
     branches: [develop, main]
     tags: ["v*"]
 
-env:
-  IMAGE: ghcr.io/estherpeixoto/finance
-
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - app: finance-front
+          image: ghcr.io/estherpeixoto/finance
+          context: .
+          file: Containerfile
+        - app: finance-api
+          image: ghcr.io/estherpeixoto/finance-api
+          context: api
+          file: api/Containerfile
     steps:
     - uses: actions/checkout@v4
 
     - name: Definir tags
       id: tags
+      env:
+        IMAGE: ${{ matrix.image }}
       run: |
         set -eu
         case "$GITHUB_REF_TYPE" in
@@ -48,20 +60,23 @@ jobs:
 
     - uses: docker/build-push-action@v6
       with:
-        context: .
-        file: Containerfile
+        context: ${{ matrix.context }}
+        file: ${{ matrix.file }}
         push: true
         tags: ${{ steps.tags.outputs.tags }}
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
+        cache-from: type=gha,scope=${{ matrix.app }}
+        cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
-    # Dispara o workflow deploy-qa no repo de infra (svr01). O repo de produto NUNCA
-    # tem credencial de cluster: so aciona o workflow (token com Actions:write).
+    # Dispara o workflow deploy-qa no repo de infra (svr01), um por app. O repo de
+    # produto NUNCA tem credencial de cluster: só aciona o workflow (token com
+    # Actions:write). A tag da imagem é o SHA (mesmo commit → mesma tag nas duas).
     - name: Disparar deploy-qa no svr01
       if: steps.tags.outputs.dispatch == '1'
+      env:
+        APP: ${{ matrix.app }}
       run: |
         curl -sf -X POST \
           -H "Authorization: Bearer ${{ secrets.SVR01_DISPATCH_TOKEN }}" \
           -H "Accept: application/vnd.github+json" \
           https://api.github.com/repos/estherpeixoto/svr01/actions/workflows/deploy-qa.yml/dispatches \
-          -d '{"ref":"main","inputs":{"app":"finance","image_tag":"${{ github.sha }}"}}'
+          -d "{\"ref\":\"main\",\"inputs\":{\"app\":\"$APP\",\"image_tag\":\"${{ github.sha }}\"}}"

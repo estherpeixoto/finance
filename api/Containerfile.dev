@@ -1,0 +1,16 @@
+# Imagem de desenvolvimento da API em Laravel Rust.
+# Toolchain: Rust 1.99 + Node + Git + CLI do Laravel (beta). O código é montado
+# de ./api (bind mount) e compilado com `cargo run`; o target/ e o cache do cargo
+# ficam em volumes do container (não no host). Ver serviço `api` no compose.dev.yaml.
+FROM docker.io/library/rust:1.99-slim-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git curl ca-certificates xz-utils build-essential pkg-config libssl-dev \
+      nodejs npm \
+    && rm -rf /var/lib/apt/lists/*
+
+# CLI do Laravel (binário prebuilt via instalador oficial cargo-dist).
+RUN curl -fsSL https://laravel.com/install.sh | sh
+ENV PATH="/root/.laravel/bin:/root/.cargo/bin:${PATH}"
+
+WORKDIR /app

@@ -86,9 +86,9 @@ async function aoEscolherArquivo(e: Event) {
   nomeArquivo.value = file.name
   const nome = file.name.toLowerCase()
 
-  // Pré-seleciona o banco pelo começo do nome do arquivo; senão, pela extensão
-  // (xlsx → primeiro banco binário, csv → primeiro banco de texto).
-  const banco = bancos.value.find(b => nome.startsWith(b.id))
+  // Pré-seleciona o banco se o nome do arquivo contém o id (ex.: fatura-inter-…);
+  // senão, pela extensão (xlsx → primeiro banco binário, csv → primeiro de texto).
+  const banco = bancos.value.find(b => nome.includes(b.id))
     ?? (nome.endsWith('.xlsx') !== ehBinario.value
       ? bancos.value.find(b => b.binario === nome.endsWith('.xlsx'))
       : undefined)
@@ -216,7 +216,7 @@ async function importar() {
           {{ resultado.importados }} importado(s), {{ resultado.duplicados }} já existia(m).
         </p>
         <p v-if="resultado.ignoradas" class="resultado-nota">
-          {{ resultado.ignoradas }} linha(s) ignorada(s) (total/cabeçalho).
+          {{ resultado.ignoradas }} linha(s) ignorada(s) (cabeçalho, total ou pagamento da fatura).
         </p>
         <p class="resultado-nota">
           Fatura de vencimento {{ dataBR(resultado.vencimento) }}.

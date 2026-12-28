@@ -1,0 +1,13 @@
+use laravel::db::{self, Transaction};
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("pessoa", |table| {
+            table.id();
+            table.string("nome").unique();
+            table
+                .string("criado_em")
+                .default(db::raw!("to_char((now() at time zone 'utc'), 'YYYY-MM-DD HH24:MI:SS')"));
+        })
+        .await
+}

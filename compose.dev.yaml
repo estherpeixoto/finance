@@ -12,14 +12,73 @@ services:
     ports:
       - "3000:3000"
     environment:
-      DATABASE_PATH: /app/.data/app.sqlite
       NITRO_HOST: 0.0.0.0
       NITRO_PORT: "3000"
       # Hot reload confiável sob bind mount (WSL/Podman): força polling.
       CHOKIDAR_USEPOLLING: "true"
+      # O Nitro é só frontend: repassa todo /api para a API em Rust (Postgres).
+      API_PROXY_TARGET: http://api:8000
     volumes:
       - .:/app
       - financas-dev-node-modules:/app/node_modules
+    depends_on:
+      - api
+
+  # API em Laravel Rust (Postgres). O serviço `dev` (Nuxt) repassa /api para cá quando
+  # API_PROXY_TARGET está setado. Toolchain vem de api/Containerfile.dev; o código é
+  # montado de ./api e compilado com `cargo run`. target/ e cache do cargo ficam em
+  # volumes. Porta interna 8000 (não publicada; só o `dev` acessa por http://api:8000).
+  # O schema/dados de `api_dev` vêm do corte feito uma vez (ver README/plano R3).
+  api:
+    build:
+      context: ./api
+      dockerfile: Containerfile.dev
+    image: minhas-financas-api-dev
+    container_name: finance-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_CONNECTION: postgres
+      DATABASE_URL: postgres://${POSTGRES_USER:-financas}:${POSTGRES_PASSWORD:-financas}@postgres:5432/api_dev
+      # Em container, escutar em todas as interfaces (padrão do framework é 127.0.0.1).
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8000"
+      # `local` desliga o TrustHosts, então o Host `api` do proxy é aceito.
+      APP_ENV: local
+      CARGO_HOME: /cargo
+    volumes:
+      - ./api:/app
+      - financas-cargo:/cargo
+    command: ["cargo", "run"]
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+  # Postgres: fonte de dados da API em Rust (banco `api_dev`).
+  #   podman-compose -f compose.dev.yaml up -d postgres
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    container_name: finance-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-financas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-financas}
+      POSTGRES_DB: ${POSTGRES_DB:-financas}
+    ports:
+      # Só no localhost: banco de dev, não exposto na rede.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - financas-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-financas} -d ${POSTGRES_DB:-financas}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
 
 volumes:
   financas-dev-node-modules:
+  financas-pg-data:
+  # Reusa o cache de crates já baixado/compilado fora do compose (build rápido).
+  financas-cargo:
+    external: true
