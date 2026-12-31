@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
+use laravel::mail::Address;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
@@ -12,10 +13,25 @@ pub struct User {
     pub email_verified_at: Option<Timestamp>,
     #[serde(skip)]
     pub password: PasswordHash,
+    // Senha provisória: enquanto `true`, o domínio fica bloqueado até o usuário trocar a senha.
+    #[default]
+    pub must_change_password: bool,
+    // Admin: acessa a rotina restrita de cadastro de usuários (`/api/usuarios`).
+    #[default]
+    pub is_admin: bool,
+    // Desativada quando preenchido: o login recusa e as rotas protegidas respondem 401.
+    pub disabled_at: Option<Timestamp>,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+// Permite enviar e-mail direto para o usuário (`mail::to(&user)`).
+impl From<&User> for Address {
+    fn from(user: &User) -> Self {
+        Address::new(&user.email).with_name(&user.name)
+    }
 }
 
 #[factory(User)]

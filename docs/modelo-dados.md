@@ -2,12 +2,57 @@
 
 Todos os valores em **centavos (inteiro)**. Todas as datas são `YYYY-MM-DD` (sem hora), avaliadas em `America/Sao_Paulo`.
 
+## Multiusuário (posse)
+
+O app é **multiusuário com dados separados por usuário**. A posse mora em **3 raízes** —
+`cartao`, `pessoa`, `conta_fixa` — que têm `user_id` (fk → `users`). Todo o resto **herda o
+dono por FK** e não tem coluna própria: `fatura`/`compra` → `cartao`; `parcela` → `compra`;
+`divisao` → `parcela`; `conta_mensal` → `conta_fixa`; `divisao_conta` → `conta_mensal`.
+`categoria` e `importadores` são **referência global** (sem dono).
+
+Isolamento por **escopo de query**: listagens e agregados filtram pelo `user_id` logado;
+acesso a um id de outro dono (na URL **ou no corpo**) responde **404** (não 403, para não
+revelar que o dado existe). `user_id` entra nullable com `CHECK (user_id IS NOT NULL) NOT
+VALID`: as linhas antigas (do corte SQLite) ficam órfãs e passam, mas todo INSERT novo sem
+dono é barrado. Contas são criadas por comando (`usuario:criar`); os dados órfãos são
+adotados por `dados:adotar <email>`.
+
+**Senha provisória (primeiro login).** Em `local`/`testing` o seeder cria um usuário inicial
+(e-mail/nome via env `SEED_ADMIN_EMAIL`/`SEED_ADMIN_NOME`, senha `admin`) com a coluna `users.must_change_password = true`. **Em
+produção o seeder não cria esse usuário** (o initContainer roda `--seed`; semear senha conhecida lá
+abriria a conta p/ quem logasse primeiro) — lá a conta nasce por `usuario:criar`. Enquanto a flag estiver
+ligada o usuário **loga normalmente**, mas o domínio inteiro responde **403** (`code: "senha_provisoria"`)
+via o middleware `exige_senha_definitiva`; só `/me`, `/senha` e `/logout` ficam liberados. Ele define a
+senha própria em `PUT /api/senha` (já autenticado, sem pedir a senha atual — a sessão recém-aberta prova
+que a conhece), o que zera a flag, mantém esta sessão e derruba as outras. **O `/senha` só vale enquanto a
+senha é provisória**: com a flag já `false` responde **403** (`code: "senha_ja_definida"`), para uma sessão
+esquecida não trocar a senha sem a atual — a troca comum é pelo fluxo de e-mail (`esqueci-senha`).
+`login`/`me` expõem o estado em `trocarSenha` (camelCase). A flag também é zerada ao redefinir por e-mail
+(`redefinir-senha`) e pelo `usuario:senha`. O seeder é idempotente (`first_or_create` pelo e-mail):
+reexecutar nunca recria nem redefine a senha. A nova senha **não pode ser igual à provisória**
+(`hash::check` → 422), senão o admin/seed ainda a conheceria.
+
+**Admin e cadastro de usuários.** `users.is_admin` marca quem acessa a **rotina restrita** `/api/usuarios`
+(listar/criar/editar/ativar), atrás de `exige_admin` (não-admin → **403** `nao_autorizado`) dentro do domínio
+(logo, exige senha definitiva). Usuários criados por lá nascem **comuns** (`is_admin = false`) e
+**provisórios** (trocam no 1º login); o corpo nunca eleva a admin. Só dois papéis ⇒ booleano, sem tabela de
+papéis. A conta inicial vira admin por `usuario:admin <email>` (ou `usuario:criar --admin`); a coluna nasce
+`false`, ninguém vira admin sozinho. `login`/`me` expõem `admin` (o front mostra o menu). **Não há cadastro
+público**: usuários nascem do seeder (dev), do console ou da rotina de admin.
+
+**Desativação.** `users.disabled_at` (nulo = ativa) desativa sem apagar — as FKs `user_id` não têm cascade,
+um delete falharia p/ quem tem dados. Conta desativada: o `login` recusa (422, igual a credencial errada) e o
+middleware `bloqueia_desativado` responde **401** em todo o grupo protegido (não basta checar no login: o
+cookie "remember" abriria outra sessão). O admin não pode desativar a própria conta. Em JSON: `ativo` (= sem
+`disabled_at`).
+
 ## Tabelas
 
 ### `cartao`
 | campo | tipo | nota |
 |---|---|---|
 | id | integer pk | |
+| user_id | fk → users, null | dono (ver "Multiusuário") |
 | nome | text | |
 | cor | text | hex, usado na UI |
 | limite_centavos | integer | |
@@ -41,12 +86,14 @@ Uma compra é o que o usuário digitou. À vista = 1 parcela.
 | data_compra | text, null | informativa; autopreenchida com hoje |
 | origem | text, null | banco da importação (ex.: `nubank`); null = lançada à mão |
 | titulo_original | text, null | texto imutável vindo do CSV — o vínculo de deduplicação |
-| importacao_chave | text, null, **único** | `origem\|titulo_original\|valor\|data`; null = manual |
+| importacao_chave | text, null | `origem\|titulo_original\|valor\|data`; null = manual. Único **por cartão** |
 | arquivada_em | text, null | null = ativa; preenchida (`YYYY-MM-DD`) = arquivada (soft delete) |
 | criado_em | text | |
 
-Deduplicação da importação: `importacao_chave` é UNIQUE e o insert usa `ON CONFLICT DO NOTHING`,
-então reimportar o mesmo extrato não duplica. NULLs são distintos no Postgres, logo compras
+Deduplicação da importação: o par `(cartao_id, importacao_chave)` é UNIQUE e o insert usa
+`ON CONFLICT DO NOTHING`, então reimportar o mesmo extrato **no mesmo cartão** não duplica.
+Como a chave é por cartão (não global), o mesmo arquivo importado em **dois cartões** cria os
+dois conjuntos — cada cartão tem o seu dono. NULLs são distintos no Postgres, logo compras
 manuais (chave null) nunca colidem. Renomear `descricao` não afeta a chave (keyed no
 `titulo_original`), então o nome "fantasia" sobrevive a reimportações.
 
@@ -73,7 +120,8 @@ Cadastro reutilizável de quem se divide uma despesa (não só família).
 | campo | tipo | nota |
 |---|---|---|
 | id | integer pk | |
-| nome | text, único | find-or-create idempotente pelo nome |
+| user_id | fk → users, null | dono (ver "Multiusuário") |
+| nome | text | find-or-create idempotente pelo nome. Único **por dono**: `(user_id, nome)` |
 | criado_em | text | |
 
 ### `divisao`
@@ -96,7 +144,8 @@ Template recorrente de uma conta da casa (aluguel, luz, internet…). Gera uma o
 | campo | tipo | nota |
 |---|---|---|
 | id | integer pk | |
-| descricao | text, **único** | nome e vínculo; find-or-create e dedup da importação (como `pessoa`/`categoria`) |
+| user_id | fk → users, null | dono (ver "Multiusuário") |
+| descricao | text | nome e vínculo; find-or-create e dedup da importação. Único **por dono**: `(user_id, descricao)` |
 | valor_padrao_centavos | integer | palpite inicial de cada mês (o valor pode variar) |
 | dia_vencimento | integer | 1–31 (validado) |
 | categoria_id | fk → categoria, null | opcional |

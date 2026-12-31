@@ -11,6 +11,7 @@ pub mod importador;
 pub mod importar_contas_fixas;
 pub mod itau;
 pub mod meu_resumo;
+pub mod posse;
 pub mod rateio;
 pub mod registros;
 pub mod relatorio_pessoa;

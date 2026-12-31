@@ -1,13 +1,40 @@
+use laravel::auth::Authenticate;
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::http::middleware::{bloqueia_desativado, exige_admin, exige_senha_definitiva};
 use crate::http::handlers::{
-    cartoes, categorias, compras, contas, contas_fixas, contas_mensais, divisoes, divisoes_conta,
-    faturas, importacoes, importadores, parcelas, pessoas,
+    auth, cartoes, categorias, compras, contas, contas_fixas, contas_mensais, divisoes,
+    divisoes_conta, faturas, importacoes, importadores, parcelas, pessoas, usuarios,
 };
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
+
+    // Autenticação (públicas: sem o guard).
+    route.post("/login", auth::login);
+    route.post("/logout", auth::logout);
+    route.post("/esqueci-senha", auth::esqueci_senha);
+    route.post("/redefinir-senha", auth::redefinir_senha);
+
+    // Tudo abaixo exige sessão (guest em rota JSON → 401) e conta ativa (desativada → 401).
+    route.middleware((Authenticate, bloqueia_desativado)).group(protegidas);
+}
+
+/// Rotas atrás do `Authenticate`. `/me` e `/senha` ficam acessíveis mesmo com a senha
+/// provisória, para o usuário conseguir se orientar e trocá-la; o resto do domínio exige
+/// senha definitiva (`exige_senha_definitiva` responde 403 enquanto não trocar).
+fn protegidas(route: &mut Router) {
+    route.get("/me", auth::me);
+    route.put("/senha", auth::trocar_senha);
+
+    route.middleware(exige_senha_definitiva).group(dominio);
+}
+
+/// Domínio: bloqueado enquanto a senha for provisória.
+fn dominio(route: &mut Router) {
+    // Usuários: rotina restrita (só admin). Dentro do domínio ⇒ exige senha definitiva.
+    route.middleware(exige_admin).group(usuarios_admin);
 
     // Cartões
     route.get("/cartoes", cartoes::index);
@@ -74,4 +101,12 @@ pub fn routes(route: &mut Router) {
     route.get("/pessoas/eu", pessoas::eu);
     route.get("/pessoas/resumo", pessoas::resumo);
     route.get("/pessoas/{id}/lancamentos", pessoas::lancamentos);
+}
+
+/// Rotina restrita de usuários (só admin).
+fn usuarios_admin(route: &mut Router) {
+    route.get("/usuarios", usuarios::index);
+    route.post("/usuarios", usuarios::store);
+    route.put("/usuarios/{id}", usuarios::update);
+    route.put("/usuarios/{id}/ativacao", usuarios::ativacao);
 }

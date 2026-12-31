@@ -1,5 +1,6 @@
 //! Handlers do recurso conta do mês / ocorrência (espelha `server/api/contas-mensais/*`).
 
+use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::prelude::*;
 use serde::Serialize;
@@ -10,12 +11,19 @@ use crate::domain::divisao_conta::{
     DivisaoDaConta, ResumoDivisaoConta, criar_divisao_conta, divisoes_da_conta, dividir_igual_conta,
     reescalar_divisao_ao_mudar_valor, resumo_divisao_conta,
 };
+use crate::domain::posse;
 use crate::domain::registros::{ContaMensal, DivisaoConta};
 use crate::domain::validacao::validar_dados_divisao;
+use crate::models::User;
 
 
 /// Edita o valor da ocorrência de um mês; reescala as divisões na mesma proporção.
-pub async fn update(Params(id): Params<i64>, request: Request) -> laravel::Result<Json<ContaMensal>> {
+pub async fn update(
+    user: Authenticated<User>,
+    Params(id): Params<i64>,
+    request: Request,
+) -> laravel::Result<Json<ContaMensal>> {
+    posse::conta_mensal(id, user.id as i64).await?;
     let corpo: Value = request.json()?;
     let valor = corpo
         .get("valorCentavos")
@@ -45,9 +53,11 @@ pub async fn update(Params(id): Params<i64>, request: Request) -> laravel::Resul
 
 /// Marca/desmarca a conta do mês como paga. Body: `{ "paga": true|false }`.
 pub async fn pagamento(
+    user: Authenticated<User>,
     Params(id): Params<i64>,
     request: Request,
 ) -> laravel::Result<Json<ContaMensal>> {
+    posse::conta_mensal(id, user.id as i64).await?;
     let corpo: Value = request.json()?;
     let paga = corpo
         .get("paga")
@@ -72,7 +82,11 @@ pub struct DivisoesResposta {
 }
 
 /// Divisões de uma conta do mês: resumo + itens.
-pub async fn divisoes_index(Params(id): Params<i64>) -> laravel::Result<Json<DivisoesResposta>> {
+pub async fn divisoes_index(
+    user: Authenticated<User>,
+    Params(id): Params<i64>,
+) -> laravel::Result<Json<DivisoesResposta>> {
+    posse::conta_mensal(id, user.id as i64).await?;
     let resumo = resumo_divisao_conta(id).await?; // 404 se a conta não existe
     let itens = divisoes_da_conta(id).await?;
     Ok(Json(DivisoesResposta { resumo, itens }))
@@ -80,14 +94,17 @@ pub async fn divisoes_index(Params(id): Params<i64>) -> laravel::Result<Json<Div
 
 /// Adiciona uma divisão a uma conta do mês: `{ pessoaId | nome, valorCentavos }`.
 pub async fn divisoes_store(
+    user: Authenticated<User>,
     Params(id): Params<i64>,
     request: Request,
 ) -> laravel::Result<Json<DivisaoConta>> {
+    let uid = user.id as i64;
+    posse::conta_mensal(id, uid).await?;
     let corpo: Value = request.json()?;
     let dados = validar_dados_divisao(&corpo).map_err(|e| laravel::abort_with(400, e))?;
 
     let criada =
-        criar_divisao_conta(id, dados.pessoa_id, dados.nome.as_deref(), dados.valor_centavos)
+        criar_divisao_conta(uid, id, dados.pessoa_id, dados.nome.as_deref(), dados.valor_centavos)
             .await?;
     Ok(Json(criada))
 }
@@ -95,9 +112,12 @@ pub async fn divisoes_store(
 /// Divide a conta do mês igualmente. Body: `{ pessoaIds: number[], incluirMinhaParte }`
 /// (padrão de `incluirMinhaParte` aqui é **true**).
 pub async fn divisoes_igual(
+    user: Authenticated<User>,
     Params(id): Params<i64>,
     request: Request,
 ) -> laravel::Result<Json<Vec<DivisaoDaConta>>> {
+    let uid = user.id as i64;
+    posse::conta_mensal(id, uid).await?;
     let corpo: Value = request.json()?;
     let Some(arr) = corpo.get("pessoaIds").and_then(|v| v.as_array()) else {
         return Err(laravel::abort_with(400, "pessoaIds deve ser uma lista de ids"));
@@ -108,5 +128,5 @@ pub async fn divisoes_igual(
     let pessoa_ids: Vec<i64> = arr.iter().map(|x| x.as_i64().unwrap()).collect();
     let incluir_minha_parte = corpo.get("incluirMinhaParte").and_then(|v| v.as_bool()) != Some(false);
 
-    Ok(Json(dividir_igual_conta(id, &pessoa_ids, incluir_minha_parte).await?))
+    Ok(Json(dividir_igual_conta(uid, id, &pessoa_ids, incluir_minha_parte).await?))
 }

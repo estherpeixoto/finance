@@ -55,37 +55,48 @@ async fn soma_divisoes(parcela_id: i64, exceto: Option<i64>) -> laravel::Result<
     Ok(total.unwrap_or(0))
 }
 
-/// Pessoa existente por id, ou cria/obtém por nome (find-or-create idempotente).
-pub async fn resolver_pessoa(pessoa_id: Option<i64>, nome: Option<&str>) -> laravel::Result<Pessoa> {
+/// Pessoa do usuário por id, ou cria/obtém por nome (find-or-create idempotente, por dono).
+pub async fn resolver_pessoa(
+    usuario_id: i64,
+    pessoa_id: Option<i64>,
+    nome: Option<&str>,
+) -> laravel::Result<Pessoa> {
     if let Some(pid) = pessoa_id {
-        return db::query!("SELECT id, nome, criado_em FROM pessoa WHERE id = {pid}")
-            .select_one_as::<Pessoa>()
-            .await?
-            .ok_or_else(|| laravel::abort_with(404, format!("Pessoa {pid} não encontrada")));
+        return db::query!(
+            "SELECT id, nome, criado_em FROM pessoa WHERE id = {pid} AND user_id = {usuario_id}"
+        )
+        .select_one_as::<Pessoa>()
+        .await?
+        .ok_or_else(|| laravel::abort_with(404, format!("Pessoa {pid} não encontrada")));
     }
 
     let limpo = nome.unwrap_or("").trim();
     if limpo.is_empty() {
         return Err(laravel::abort_with(400, "Informe a pessoa"));
     }
-    if let Some(p) = db::query!("SELECT id, nome, criado_em FROM pessoa WHERE nome = {limpo}")
-        .select_one_as::<Pessoa>()
-        .await?
+    if let Some(p) = db::query!(
+        "SELECT id, nome, criado_em FROM pessoa WHERE nome = {limpo} AND user_id = {usuario_id}"
+    )
+    .select_one_as::<Pessoa>()
+    .await?
     {
         return Ok(p);
     }
-    let inserida =
-        db::query!("INSERT INTO pessoa (nome) VALUES ({limpo}) ON CONFLICT DO NOTHING \
-                    RETURNING id, nome, criado_em")
-            .insert_returning_as::<Pessoa>()
-            .await?;
+    let inserida = db::query!(
+        "INSERT INTO pessoa (user_id, nome) VALUES ({usuario_id}, {limpo}) \
+         ON CONFLICT (user_id, nome) DO NOTHING RETURNING id, nome, criado_em"
+    )
+    .insert_returning_as::<Pessoa>()
+    .await?;
     if let Some(p) = inserida {
         return Ok(p);
     }
-    db::query!("SELECT id, nome, criado_em FROM pessoa WHERE nome = {limpo}")
-        .select_one_as::<Pessoa>()
-        .await?
-        .ok_or_else(|| laravel::Error::msg("pessoa não encontrada após conflito"))
+    db::query!(
+        "SELECT id, nome, criado_em FROM pessoa WHERE nome = {limpo} AND user_id = {usuario_id}"
+    )
+    .select_one_as::<Pessoa>()
+    .await?
+    .ok_or_else(|| laravel::Error::msg("pessoa não encontrada após conflito"))
 }
 
 #[derive(Debug, db::FromRow, Serialize)]
@@ -141,6 +152,7 @@ pub async fn resumo_divisao_parcela(parcela_id: i64) -> laravel::Result<ResumoDi
 
 /// Cria uma divisão; valida que a soma não ultrapassa o valor da parcela.
 pub async fn criar_divisao(
+    usuario_id: i64,
     parcela_id: i64,
     pessoa_id: Option<i64>,
     nome: Option<&str>,
@@ -148,7 +160,7 @@ pub async fn criar_divisao(
 ) -> laravel::Result<Divisao> {
     db::transaction(async |_tx| {
         let parcela = travar_parcela(parcela_id).await?;
-        let pessoa = resolver_pessoa(pessoa_id, nome).await?;
+        let pessoa = resolver_pessoa(usuario_id, pessoa_id, nome).await?;
 
         let ja_existe =
             db::query!("SELECT id FROM divisao WHERE parcela_id = {parcela_id} AND pessoa_id = {pessoa.id}")
@@ -230,6 +242,7 @@ pub async fn marcar_recebido(id: i64, recebido: bool) -> laravel::Result<Divisao
 
 /// Divide a parcela em partes iguais entre as pessoas informadas (substitui as divisões atuais).
 pub async fn dividir_igual(
+    usuario_id: i64,
     parcela_id: i64,
     pessoa_ids: &[i64],
     incluir_minha_parte: bool,
@@ -242,7 +255,10 @@ pub async fn dividir_igual(
         let parcela = travar_parcela(parcela_id).await?;
         for &pid in pessoa_ids {
             let existe =
-                db::query!("SELECT id FROM pessoa WHERE id = {pid}").scalar::<i64>().await?.is_some();
+                db::query!("SELECT id FROM pessoa WHERE id = {pid} AND user_id = {usuario_id}")
+                    .scalar::<i64>()
+                    .await?
+                    .is_some();
             if !existe {
                 return Err(laravel::abort_with(404, format!("Pessoa {pid} não encontrada")));
             }
@@ -282,7 +298,7 @@ pub struct TotalPorPessoa {
 }
 
 /// Pessoas com o total que devem (divisões em aberto, compra não arquivada), maior primeiro.
-pub async fn totais_por_pessoa() -> laravel::Result<Vec<TotalPorPessoa>> {
+pub async fn totais_por_pessoa(usuario_id: i64) -> laravel::Result<Vec<TotalPorPessoa>> {
     db::query!(
         "SELECT p.id AS pessoa_id, p.nome AS pessoa, \
                 coalesce(sum(CASE WHEN d.recebido_em IS NULL AND c.arquivada_em IS NULL \
@@ -291,6 +307,7 @@ pub async fn totais_por_pessoa() -> laravel::Result<Vec<TotalPorPessoa>> {
          LEFT JOIN divisao d ON d.pessoa_id = p.id \
          LEFT JOIN parcela pa ON pa.id = d.parcela_id \
          LEFT JOIN compra c ON c.id = pa.compra_id \
+         WHERE p.user_id = {usuario_id} \
          GROUP BY p.id, p.nome \
          ORDER BY a_receber_centavos DESC, p.nome ASC"
     )

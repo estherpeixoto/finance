@@ -1,4 +1,7 @@
 use laravel::foundation::ApplicationBuilder;
+use laravel::cookie::EncryptCookies;
+use laravel::http::middleware::PreventRequestForgery;
+use laravel::session::StartSession;
 use laravel::{Application, inertia, model};
 
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
@@ -29,6 +32,14 @@ pub fn configure() -> ApplicationBuilder {
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
+            });
+            // O front (Nuxt SPA) fala com /api por cookie de sessão same-origin. O grupo
+            // `api` é stateless por padrão, então ligamos sessão + CSRF aqui, na ordem do
+            // grupo `web`: cookies → sessão → proteção CSRF.
+            middleware.api(|api| {
+                api.append(EncryptCookies::default())
+                    .append(StartSession)
+                    .append(PreventRequestForgery::default());
             });
         })
 }

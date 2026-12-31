@@ -21,6 +21,9 @@ pub fn configure() -> ApplicationBuilder {
             ("OTEL_SDK_DISABLED", "true"),
             ("QUEUE_CONNECTION", "sync"),
             ("SEARCH_ENGINE", "database"),
+            // Fixa o admin do seeder para não depender do `.env` local (determinístico).
+            ("SEED_ADMIN_EMAIL", "admin@example.com"),
+            ("SEED_ADMIN_NOME", "Admin"),
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),

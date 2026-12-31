@@ -1,5 +1,6 @@
 //! Handlers do recurso cartão (espelha `server/api/cartoes/*`).
 
+use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::http::Created;
 use laravel::prelude::*;
@@ -11,14 +12,17 @@ use crate::domain::fatura::{
     LancamentoRecente, fatura_aberta, limite_disponivel, status_fatura, total_fatura,
     ultimos_lancamentos,
 };
+use crate::domain::posse;
 use crate::domain::registros::{Cartao, Fatura};
 use crate::domain::validacao::validar_dados_cartao;
+use crate::models::User;
 
-/// Lista todos os cartões, mais antigos primeiro.
-pub async fn index() -> laravel::Result<Json<Vec<Cartao>>> {
+/// Lista os cartões do usuário, mais antigos primeiro.
+pub async fn index(user: Authenticated<User>) -> laravel::Result<Json<Vec<Cartao>>> {
+    let uid = user.id as i64;
     let cartoes = db::query!(
         "SELECT id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento, criado_em \
-         FROM cartao ORDER BY criado_em ASC, id ASC"
+         FROM cartao WHERE user_id = {uid} ORDER BY criado_em ASC, id ASC"
     )
     .select_as::<Cartao>()
     .await?;
@@ -26,13 +30,14 @@ pub async fn index() -> laravel::Result<Json<Vec<Cartao>>> {
 }
 
 /// Cria um cartão.
-pub async fn store(request: Request) -> laravel::Result<Created<Cartao>> {
+pub async fn store(user: Authenticated<User>, request: Request) -> laravel::Result<Created<Cartao>> {
+    let uid = user.id as i64;
     let corpo: Value = request.json()?;
     let dados = validar_dados_cartao(&corpo).map_err(|erro| laravel::abort_with(400, erro))?;
 
     let criado = db::query!(
-        "INSERT INTO cartao (nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
-         VALUES ({dados.nome}, {dados.cor}, {dados.limite_centavos}, {dados.dia_fechamento}, \
+        "INSERT INTO cartao (user_id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
+         VALUES ({uid}, {dados.nome}, {dados.cor}, {dados.limite_centavos}, {dados.dia_fechamento}, \
                  {dados.dia_vencimento}) \
          RETURNING id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento, criado_em"
     )
@@ -44,7 +49,13 @@ pub async fn store(request: Request) -> laravel::Result<Created<Cartao>> {
 }
 
 /// Edita um cartão existente.
-pub async fn update(Params(id): Params<i64>, request: Request) -> laravel::Result<Json<Cartao>> {
+pub async fn update(
+    user: Authenticated<User>,
+    Params(id): Params<i64>,
+    request: Request,
+) -> laravel::Result<Json<Cartao>> {
+    let uid = user.id as i64;
+    posse::cartao(id, uid).await?;
     let corpo: Value = request.json()?;
     let dados = validar_dados_cartao(&corpo).map_err(|erro| laravel::abort_with(400, erro))?;
 
@@ -52,7 +63,7 @@ pub async fn update(Params(id): Params<i64>, request: Request) -> laravel::Resul
         "UPDATE cartao SET nome = {dados.nome}, cor = {dados.cor}, \
                 limite_centavos = {dados.limite_centavos}, \
                 dia_fechamento = {dados.dia_fechamento}, dia_vencimento = {dados.dia_vencimento} \
-         WHERE id = {id} \
+         WHERE id = {id} AND user_id = {uid} \
          RETURNING id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento, criado_em"
     )
     .update_returning_as::<Cartao>()
@@ -117,10 +128,11 @@ pub struct FaturaComStatus {
 }
 
 /// Faturas de um cartão, com status derivado. Garante que a fatura aberta exista.
-pub async fn faturas(Params(id): Params<i64>) -> laravel::Result<Json<Vec<FaturaComStatus>>> {
-    if db::query!("SELECT id FROM cartao WHERE id = {id}").scalar::<i64>().await?.is_none() {
-        return Err(laravel::abort_with(404, "Cartão não encontrado"));
-    }
+pub async fn faturas(
+    user: Authenticated<User>,
+    Params(id): Params<i64>,
+) -> laravel::Result<Json<Vec<FaturaComStatus>>> {
+    posse::cartao(id, user.id as i64).await?;
 
     let hoje = hoje_em_sao_paulo()?;
     fatura_aberta(id, &hoje).await?; // cria a fatura aberta se ainda não existir
@@ -151,10 +163,14 @@ pub async fn faturas(Params(id): Params<i64>) -> laravel::Result<Json<Vec<Fatura
 }
 
 /// Resumo da Home: fatura aberta, limite disponível, próximas faturas e últimos lançamentos.
-pub async fn resumo(Params(id): Params<i64>) -> laravel::Result<Json<ResumoCartao>> {
+pub async fn resumo(
+    user: Authenticated<User>,
+    Params(id): Params<i64>,
+) -> laravel::Result<Json<ResumoCartao>> {
+    let uid = user.id as i64;
     let cartao = db::query!(
         "SELECT id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento, criado_em \
-         FROM cartao WHERE id = {id}"
+         FROM cartao WHERE id = {id} AND user_id = {uid}"
     )
     .select_one_as::<Cartao>()
     .await?

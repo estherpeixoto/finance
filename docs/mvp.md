@@ -85,7 +85,7 @@ aberto (faturas + contas) menos o que ela tem a receber das outras pessoas.
 - Estornos e créditos na fatura
 - Orçamento por categoria e alertas
 - Gráficos por categoria
-- Multiusuário, compartilhamento, login
+- Compartilhamento entre contas (multiusuário **com dados separados** + login/esqueci-senha entraram depois — ver `docs/decisoes.md` 2026-12-28 e `plano.md` Fase A)
 - Conta corrente, investimentos, metas
 - Modo offline com sincronização
 

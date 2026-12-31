@@ -1,11 +1,12 @@
+use app::models::User;
 use laravel::db;
 use laravel::testing::prelude::*;
 
-/// Cartão + categoria + fatura + compra à vista; devolve a parcela_id (valor 10000).
-async fn preparar_parcela() -> laravel::Result<i64> {
+/// Cartão (do `uid`) + categoria + fatura + compra à vista; devolve a parcela_id (valor 10000).
+async fn preparar_parcela(uid: i64) -> laravel::Result<i64> {
     let cartao_id = db::query!(
-        "INSERT INTO cartao (nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
-         VALUES ('Nubank', '#8a05be', 500000, 3, 10) RETURNING id"
+        "INSERT INTO cartao (user_id, nome, cor, limite_centavos, dia_fechamento, dia_vencimento) \
+         VALUES ({uid}, 'Nubank', '#8a05be', 500000, 3, 10) RETURNING id"
     )
     .scalar::<i64>()
     .await?
@@ -40,10 +41,12 @@ async fn preparar_parcela() -> laravel::Result<i64> {
 
 #[laravel::test]
 async fn cria_edita_recebe_e_remove_uma_divisao(app: Application) -> laravel::Result<()> {
-    let parcela_id = preparar_parcela().await?;
+    let user = User::factory().create().await?;
+    let parcela_id = preparar_parcela(user.id as i64).await?;
 
     // Cria divisão por nome (cria a pessoa Ana).
     app.post(format!("/api/parcelas/{parcela_id}/divisoes"))
+        .acting_as(&user)
         .json(json!({ "nome": "Ana", "valorCentavos": 4000 }))
         .await
         .assert_ok()
@@ -52,6 +55,7 @@ async fn cria_edita_recebe_e_remove_uma_divisao(app: Application) -> laravel::Re
         db::query!("SELECT id FROM divisao ORDER BY id DESC LIMIT 1").scalar::<i64>().await?.unwrap();
 
     app.get(format!("/api/parcelas/{parcela_id}/divisoes"))
+        .acting_as(&user)
         .await
         .assert_ok()
         .assert_json_path("resumo.valorParcelaCentavos", 10000)
@@ -62,35 +66,40 @@ async fn cria_edita_recebe_e_remove_uma_divisao(app: Application) -> laravel::Re
 
     // Soma que ultrapassa o valor da parcela → 400.
     app.post(format!("/api/parcelas/{parcela_id}/divisoes"))
+        .acting_as(&user)
         .json(json!({ "nome": "Bia", "valorCentavos": 7000 }))
         .await
         .assert_bad_request()
         .assert_json_path("message", "A soma das divisões ultrapassa o valor da parcela");
 
     // Edita o valor da divisão.
-    app.put(format!("/api/divisoes/{divisao_id}")).json(json!({ "valorCentavos": 5000 })).await.assert_ok();
+    app.put(format!("/api/divisoes/{divisao_id}")).acting_as(&user).json(json!({ "valorCentavos": 5000 })).await.assert_ok();
     app.get(format!("/api/parcelas/{parcela_id}/divisoes"))
+        .acting_as(&user)
         .await
         .assert_json_path("resumo.suaParteCentavos", 5000);
 
     // Marca recebido → a receber zera.
-    app.put(format!("/api/divisoes/{divisao_id}/recebimento")).json(json!({ "recebido": true })).await.assert_ok();
-    app.get(format!("/api/parcelas/{parcela_id}/divisoes")).await.assert_json_path("resumo.aReceberCentavos", 0);
+    app.put(format!("/api/divisoes/{divisao_id}/recebimento")).acting_as(&user).json(json!({ "recebido": true })).await.assert_ok();
+    app.get(format!("/api/parcelas/{parcela_id}/divisoes")).acting_as(&user).await.assert_json_path("resumo.aReceberCentavos", 0);
 
     // Remove.
-    app.delete(format!("/api/divisoes/{divisao_id}")).await.assert_ok().assert_json(json!({ "ok": true }));
-    app.get(format!("/api/parcelas/{parcela_id}/divisoes")).await.assert_json_count_at("itens", 0);
+    app.delete(format!("/api/divisoes/{divisao_id}")).acting_as(&user).await.assert_ok().assert_json(json!({ "ok": true }));
+    app.get(format!("/api/parcelas/{parcela_id}/divisoes")).acting_as(&user).await.assert_json_count_at("itens", 0);
     Ok(())
 }
 
 #[laravel::test]
 async fn divide_igual_entre_pessoas(app: Application) -> laravel::Result<()> {
-    let parcela_id = preparar_parcela().await?;
-    let ana = db::query!("INSERT INTO pessoa (nome) VALUES ('Ana') RETURNING id").scalar::<i64>().await?.unwrap();
-    let bia = db::query!("INSERT INTO pessoa (nome) VALUES ('Bia') RETURNING id").scalar::<i64>().await?.unwrap();
+    let user = User::factory().create().await?;
+    let uid = user.id as i64;
+    let parcela_id = preparar_parcela(uid).await?;
+    let ana = db::query!("INSERT INTO pessoa (user_id, nome) VALUES ({uid}, 'Ana') RETURNING id").scalar::<i64>().await?.unwrap();
+    let bia = db::query!("INSERT INTO pessoa (user_id, nome) VALUES ({uid}, 'Bia') RETURNING id").scalar::<i64>().await?.unwrap();
 
     // Sem a minha parte: 10000 / 2 = 5000 cada.
     app.post(format!("/api/parcelas/{parcela_id}/divisoes/igual"))
+        .acting_as(&user)
         .json(json!({ "pessoaIds": [ana, bia], "incluirMinhaParte": false }))
         .await
         .assert_ok()
@@ -104,6 +113,7 @@ async fn divide_igual_entre_pessoas(app: Application) -> laravel::Result<()> {
 
     // Com a minha parte: 10000 / 3 → resto na minha (fatia 1); as pessoas ficam com 3333 cada.
     app.post(format!("/api/parcelas/{parcela_id}/divisoes/igual"))
+        .acting_as(&user)
         .json(json!({ "pessoaIds": [ana, bia], "incluirMinhaParte": true }))
         .await
         .assert_ok();
@@ -120,8 +130,10 @@ async fn divide_igual_entre_pessoas(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn totais_e_lancamentos_por_pessoa(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    let parcela_id = preparar_parcela().await?;
-    let ana = db::query!("INSERT INTO pessoa (nome) VALUES ('Ana') RETURNING id")
+    let user = User::factory().create().await?;
+    let uid = user.id as i64;
+    let parcela_id = preparar_parcela(uid).await?;
+    let ana = db::query!("INSERT INTO pessoa (user_id, nome) VALUES ({uid}, 'Ana') RETURNING id")
         .scalar::<i64>()
         .await?
         .unwrap();
@@ -131,7 +143,7 @@ async fn totais_e_lancamentos_por_pessoa(app: Application) -> laravel::Result<()
     .insert()
     .await?;
 
-    let totais = app::domain::divisao::totais_por_pessoa().await?;
+    let totais = app::domain::divisao::totais_por_pessoa(uid).await?;
     let v = serde_json::to_value(&totais)?;
     assert_eq!(v[0]["pessoa"], json!("Ana"));
     assert_eq!(v[0]["aReceberCentavos"], json!(4000));

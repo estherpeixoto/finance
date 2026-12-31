@@ -1,3 +1,4 @@
+pub mod auth;
 pub mod cartoes;
 pub mod categorias;
 pub mod compras;
@@ -11,4 +12,5 @@ pub mod importacoes;
 pub mod importadores;
 pub mod parcelas;
 pub mod pessoas;
+pub mod usuarios;
 pub mod welcome;

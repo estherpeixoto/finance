@@ -1,12 +1,20 @@
 <script setup lang="ts">
-// Itens de navegação compartilhados pela sidebar (desktop) e pela barra (mobile).
-const itens = [
-  { to: '/', rotulo: 'Início', icone: 'inicio' },
-  { to: '/faturas', rotulo: 'Faturas', icone: 'faturas' },
-  { to: '/contas', rotulo: 'Contas', icone: 'contas' },
-  { to: '/cartoes', rotulo: 'Cartões', icone: 'cartoes' },
-  { to: '/pessoas', rotulo: 'Pessoas', icone: 'pessoas' },
-] as const
+const { usuario, sair } = useAuth()
+
+// Itens de navegação compartilhados pela sidebar (desktop) e pela barra (mobile). O item
+// "Usuários" só aparece para admin (a rotina de cadastro é restrita).
+type ItemNav = { to: string, rotulo: string, icone: 'inicio' | 'faturas' | 'contas' | 'cartoes' | 'pessoas' | 'usuarios' }
+const itens = computed<ItemNav[]>(() => {
+  const base: ItemNav[] = [
+    { to: '/', rotulo: 'Início', icone: 'inicio' },
+    { to: '/faturas', rotulo: 'Faturas', icone: 'faturas' },
+    { to: '/contas', rotulo: 'Contas', icone: 'contas' },
+    { to: '/cartoes', rotulo: 'Cartões', icone: 'cartoes' },
+    { to: '/pessoas', rotulo: 'Pessoas', icone: 'pessoas' },
+  ]
+  if (usuario.value?.admin) base.push({ to: '/usuarios', rotulo: 'Usuários', icone: 'usuarios' })
+  return base
+})
 </script>
 
 <template>
@@ -27,6 +35,10 @@ const itens = [
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         Novo lançamento
       </NuxtLink>
+      <button type="button" class="sair-lateral" @click="sair">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
+        Sair
+      </button>
     </aside>
 
     <div class="coluna">
@@ -41,11 +53,15 @@ const itens = [
     </NuxtLink>
 
     <nav class="barra">
-      <div class="barra-inner">
+      <div class="barra-inner" :style="{ gridTemplateColumns: `repeat(${itens.length + 1}, 1fr)` }">
         <NuxtLink v-for="i in itens" :key="i.to" :to="i.to" class="aba">
           <NavIcone :nome="i.icone" />
           {{ i.rotulo }}
         </NuxtLink>
+        <button type="button" class="aba aba-sair" @click="sair">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
+          Sair
+        </button>
       </div>
     </nav>
   </div>
@@ -136,6 +152,27 @@ const itens = [
   background: var(--acento-escuro);
   color: #fff;
 }
+.sair-lateral {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  margin-top: auto;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+  text-align: left;
+}
+.sair-lateral:hover {
+  background: var(--cor-card-sutil);
+  color: var(--cor-texto);
+}
 
 /* ---------- FAB + barra (mobile) ---------- */
 .fab {
@@ -174,7 +211,7 @@ const itens = [
   height: 100%;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
 }
 .aba {
   display: flex;
@@ -186,6 +223,12 @@ const itens = [
   font-weight: 500;
   text-decoration: none;
   color: var(--cor-texto-suave);
+}
+.aba-sair {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
 }
 .aba.router-link-exact-active {
   color: var(--acento-texto);
