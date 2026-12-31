@@ -4,10 +4,12 @@
 
 use laravel::auth::{Auth, Authenticated, Passwords};
 use laravel::config::Section;
-use laravel::hash::Password;
+use laravel::hash::{self, Password};
 use laravel::mail;
+use laravel::model::update;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
+use laravel::validation::invalid;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -21,11 +23,22 @@ pub struct UsuarioInfo {
     pub id: i64,
     pub nome: String,
     pub email: String,
+    /// `true` enquanto a senha é provisória: o front manda o usuário trocar a senha antes
+    /// de seguir, e o domínio responde 403 até lá.
+    pub trocar_senha: bool,
+    /// `true` para admin (o front mostra a rotina de cadastro de usuários).
+    pub admin: bool,
 }
 
 impl From<&User> for UsuarioInfo {
     fn from(user: &User) -> Self {
-        UsuarioInfo { id: user.id as i64, nome: user.name.clone(), email: user.email.clone() }
+        UsuarioInfo {
+            id: user.id as i64,
+            nome: user.name.clone(),
+            email: user.email.clone(),
+            trocar_senha: user.must_change_password,
+            admin: user.is_admin,
+        }
     }
 }
 
@@ -53,6 +66,13 @@ pub async fn login(auth: Auth<User>, form: Valid<Login>) -> laravel::Result<Json
         .user()
         .await?
         .ok_or_else(|| laravel::Error::msg("sem usuário após login"))?;
+
+    // Conta desativada: desfaz a sessão recém-criada e responde como credencial inválida.
+    if user.disabled_at.is_some() {
+        auth.logout_current_device().await?;
+        invalid!(email => "Esta conta foi desativada.");
+    }
+
     Ok(Json((&user).into()))
 }
 
@@ -65,6 +85,44 @@ pub async fn logout(auth: Auth<User>) -> laravel::Result<Json<Value>> {
 /// Usuário logado (o front usa para o guard). Guest → 401 automático.
 pub async fn me(user: Authenticated<User>) -> Json<UsuarioInfo> {
     Json((&*user).into())
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct TrocarSenha {
+    #[validate(required, password, confirmed)]
+    password: Password,
+}
+
+/// Troca a senha provisória no primeiro login. Só vale enquanto a senha é provisória
+/// (`must_change_password`): aí a sessão recém-aberta já prova que o usuário conhece a
+/// senha, então não pedimos a atual. Depois disso a flag some e o endpoint passa a recusar
+/// (403), para uma sessão esquecida aberta não trocar a senha sem a atual — a troca comum é
+/// pelo fluxo de e-mail (`esqueci-senha`). `update_password` mantém este aparelho logado e
+/// derruba os outros; em seguida a flag é zerada, liberando o domínio.
+pub async fn trocar_senha(auth: Auth<User>, form: Valid<TrocarSenha>) -> laravel::Result<Response> {
+    let mut user = auth
+        .user()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("sem usuário ao trocar a senha"))?;
+
+    if !user.must_change_password {
+        return Ok(Json(json!({
+            "code": "senha_ja_definida",
+            "message": "A senha já foi definida. Use 'esqueci minha senha' para trocá-la.",
+        }))
+        .with_status(StatusCode::FORBIDDEN));
+    }
+
+    // Não pode "trocar" pela própria senha provisória (que o admin/seed ainda conhece).
+    if hash::check(&form.password, &user.password).await {
+        invalid!(password => "Escolha uma senha diferente da provisória.");
+    }
+
+    auth.update_password(&form.password).await?;
+    update!(user { must_change_password: false }).await?;
+
+    Ok(Json(UsuarioInfo::from(&user)).into_response())
 }
 
 #[laravel::input]
@@ -127,6 +185,15 @@ pub async fn redefinir_senha(
     form: Valid<RedefinirSenha>,
 ) -> laravel::Result<Json<Value>> {
     passwords.reset(&form.email, &form.token, &form.password).await?;
+
+    // Quem redefine por e-mail também sai da senha provisória: não faz sentido forçar outra
+    // troca logo depois.
+    if let Some(mut user) = User::first_where(User::email.eq(&form.email)).await?
+        && user.must_change_password
+    {
+        update!(user { must_change_password: false }).await?;
+    }
+
     Ok(Json(json!({ "ok": true })))
 }
 

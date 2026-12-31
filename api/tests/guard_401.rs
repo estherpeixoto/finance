@@ -25,6 +25,7 @@ async fn toda_rota_de_dominio_sem_sessao_responde_401(app: Application) {
         "/api/pessoas/eu",
         "/api/pessoas/resumo",
         "/api/pessoas/1/lancamentos",
+        "/api/usuarios",
     ] {
         app.get(path).await.assert_status(401);
     }
@@ -41,6 +42,7 @@ async fn toda_rota_de_dominio_sem_sessao_responde_401(app: Application) {
         "/api/contas-mensais/1/divisoes/igual",
         "/api/importacoes",
         "/api/pessoas",
+        "/api/usuarios",
     ] {
         app.post(path).await.assert_status(401);
     }
@@ -61,6 +63,8 @@ async fn toda_rota_de_dominio_sem_sessao_responde_401(app: Application) {
         "/api/contas-mensais/1/pagamento",
         "/api/divisoes-conta/1",
         "/api/divisoes-conta/1/recebimento",
+        "/api/usuarios/1",
+        "/api/usuarios/1/ativacao",
     ] {
         app.put(path).await.assert_status(401);
     }

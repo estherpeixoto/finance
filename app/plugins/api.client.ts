@@ -8,6 +8,12 @@
 export default defineNuxtPlugin(() => {
   const envolvido = globalThis.$fetch.create({
     onResponseError({ request, response }) {
+      // Senha provisória: o domínio responde 403 `senha_provisoria`. Em vez de deslogar,
+      // manda para a tela de troca (só se não estiver nela).
+      if (response?.status === 403 && response?._data?.code === 'senha_provisoria') {
+        if (!location.pathname.startsWith('/trocar-senha')) location.href = '/trocar-senha'
+        return
+      }
       if (response?.status !== 401) return
       const url = typeof request === 'string' ? request : (request as Request)?.url ?? ''
       if (url.includes('/api/me') || url.includes('/api/login')) return

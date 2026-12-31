@@ -1,14 +1,20 @@
 <script setup lang="ts">
-// Itens de navegação compartilhados pela sidebar (desktop) e pela barra (mobile).
-const itens = [
-  { to: '/', rotulo: 'Início', icone: 'inicio' },
-  { to: '/faturas', rotulo: 'Faturas', icone: 'faturas' },
-  { to: '/contas', rotulo: 'Contas', icone: 'contas' },
-  { to: '/cartoes', rotulo: 'Cartões', icone: 'cartoes' },
-  { to: '/pessoas', rotulo: 'Pessoas', icone: 'pessoas' },
-] as const
+const { usuario, sair } = useAuth()
 
-const { sair } = useAuth()
+// Itens de navegação compartilhados pela sidebar (desktop) e pela barra (mobile). O item
+// "Usuários" só aparece para admin (a rotina de cadastro é restrita).
+type ItemNav = { to: string, rotulo: string, icone: 'inicio' | 'faturas' | 'contas' | 'cartoes' | 'pessoas' | 'usuarios' }
+const itens = computed<ItemNav[]>(() => {
+  const base: ItemNav[] = [
+    { to: '/', rotulo: 'Início', icone: 'inicio' },
+    { to: '/faturas', rotulo: 'Faturas', icone: 'faturas' },
+    { to: '/contas', rotulo: 'Contas', icone: 'contas' },
+    { to: '/cartoes', rotulo: 'Cartões', icone: 'cartoes' },
+    { to: '/pessoas', rotulo: 'Pessoas', icone: 'pessoas' },
+  ]
+  if (usuario.value?.admin) base.push({ to: '/usuarios', rotulo: 'Usuários', icone: 'usuarios' })
+  return base
+})
 </script>
 
 <template>
@@ -47,7 +53,7 @@ const { sair } = useAuth()
     </NuxtLink>
 
     <nav class="barra">
-      <div class="barra-inner">
+      <div class="barra-inner" :style="{ gridTemplateColumns: `repeat(${itens.length + 1}, 1fr)` }">
         <NuxtLink v-for="i in itens" :key="i.to" :to="i.to" class="aba">
           <NavIcone :nome="i.icone" />
           {{ i.rotulo }}

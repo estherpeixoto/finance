@@ -44,6 +44,40 @@ async fn usuario(email: &str) -> laravel::Result<User> {
     create!(User { name: "Fulana", email: email, password: "senha-antiga" }).await
 }
 
+/// Quem tinha senha provisória e redefine por e-mail sai da obrigação de trocar.
+#[laravel::test]
+async fn redefinir_encerra_a_senha_provisoria(app: Application) -> laravel::Result<()> {
+    let user = create!(User {
+        name: "Esther",
+        email: "prov@exemplo.com",
+        password: "admin",
+        must_change_password: true,
+    })
+    .await?;
+    let mail = mail::fake();
+
+    app.post("/api/esqueci-senha").json(json!({ "email": user.email })).await.assert_ok();
+    let token = token_do_link(&mail.sent::<RedefinirSenhaEmail>()[0].mailable().url);
+
+    app.post("/api/redefinir-senha")
+        .json(json!({
+            "token": token,
+            "email": user.email,
+            "password": "senha-nova-123",
+            "password_confirmation": "senha-nova-123",
+        }))
+        .await
+        .assert_ok();
+
+    // Login relê do banco: a flag foi zerada junto com a redefinição.
+    app.post("/api/login")
+        .json(json!({ "email": user.email, "password": "senha-nova-123" }))
+        .await
+        .assert_ok()
+        .assert_json_path("trocarSenha", false);
+    Ok(())
+}
+
 #[laravel::test]
 async fn fluxo_de_redefinicao_troca_a_senha(app: Application) -> laravel::Result<()> {
     let user = usuario("ana+teste@exemplo.com").await?;

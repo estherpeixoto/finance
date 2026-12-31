@@ -5,6 +5,8 @@ export interface Usuario {
   id: number
   nome: string
   email: string
+  // `true` enquanto a senha é provisória (primeiro login): manda para /trocar-senha.
+  trocarSenha: boolean
 }
 
 export function useAuth() {
@@ -28,7 +30,19 @@ export function useAuth() {
     })
     usuario.value = u
     limparEstadoLocal()
-    if (import.meta.client) location.href = '/'
+    // Senha provisória → tela de troca; senão, home.
+    if (import.meta.client) location.href = u.trocarSenha ? '/trocar-senha' : '/'
+    return u
+  }
+
+  // Define a senha própria no primeiro login (senha provisória). `confirmacao` vai como
+  // `password_confirmation` (nome que a regra `confirmed` espera).
+  async function definirSenha(senha: string, confirmacao: string) {
+    const u = await $fetch<Usuario>('/api/senha', {
+      method: 'PUT',
+      body: { password: senha, password_confirmation: confirmacao },
+    })
+    usuario.value = u
     return u
   }
 
@@ -68,5 +82,5 @@ export function useAuth() {
     })
   }
 
-  return { usuario, entrar, sair, esqueciSenha, redefinirSenha }
+  return { usuario, entrar, sair, definirSenha, esqueciSenha, redefinirSenha }
 }

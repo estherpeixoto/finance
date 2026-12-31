@@ -1,6 +1,6 @@
 # Minhas Finanças
 
-App web/mobile (PWA) para gerenciar faturas de cartão de crédito. **Multiusuário com login** (sessão por cookie; cada usuário vê só os seus dados). Contas são criadas por comando de console (`usuario:criar`), sem cadastro público. Reversão registrada em `docs/decisoes.md` (2026-12-28).
+App web/mobile (PWA) para gerenciar faturas de cartão de crédito. **Multiusuário com login** (sessão por cookie; cada usuário vê só os seus dados). **Sem cadastro público**: usuários nascem do seeder (dev), do console (`usuario:criar`) ou da rotina restrita de **admin** (`/api/usuarios`, tela `/usuarios`). O 1º login usa senha provisória e obriga a trocá-la. Admin é `users.is_admin` (promoção por `usuario:admin`). Detalhes em `docs/modelo-dados.md`; decisões em `docs/decisoes.md` (2026-12-28, 2026-12-30).
 
 ## Stack
 

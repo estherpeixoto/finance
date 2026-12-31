@@ -17,6 +17,35 @@ VALID`: as linhas antigas (do corte SQLite) ficam órfãs e passam, mas todo INS
 dono é barrado. Contas são criadas por comando (`usuario:criar`); os dados órfãos são
 adotados por `dados:adotar <email>`.
 
+**Senha provisória (primeiro login).** Em `local`/`testing` o seeder cria um usuário inicial
+(e-mail/nome via env `SEED_ADMIN_EMAIL`/`SEED_ADMIN_NOME`, senha `admin`) com a coluna `users.must_change_password = true`. **Em
+produção o seeder não cria esse usuário** (o initContainer roda `--seed`; semear senha conhecida lá
+abriria a conta p/ quem logasse primeiro) — lá a conta nasce por `usuario:criar`. Enquanto a flag estiver
+ligada o usuário **loga normalmente**, mas o domínio inteiro responde **403** (`code: "senha_provisoria"`)
+via o middleware `exige_senha_definitiva`; só `/me`, `/senha` e `/logout` ficam liberados. Ele define a
+senha própria em `PUT /api/senha` (já autenticado, sem pedir a senha atual — a sessão recém-aberta prova
+que a conhece), o que zera a flag, mantém esta sessão e derruba as outras. **O `/senha` só vale enquanto a
+senha é provisória**: com a flag já `false` responde **403** (`code: "senha_ja_definida"`), para uma sessão
+esquecida não trocar a senha sem a atual — a troca comum é pelo fluxo de e-mail (`esqueci-senha`).
+`login`/`me` expõem o estado em `trocarSenha` (camelCase). A flag também é zerada ao redefinir por e-mail
+(`redefinir-senha`) e pelo `usuario:senha`. O seeder é idempotente (`first_or_create` pelo e-mail):
+reexecutar nunca recria nem redefine a senha. A nova senha **não pode ser igual à provisória**
+(`hash::check` → 422), senão o admin/seed ainda a conheceria.
+
+**Admin e cadastro de usuários.** `users.is_admin` marca quem acessa a **rotina restrita** `/api/usuarios`
+(listar/criar/editar/ativar), atrás de `exige_admin` (não-admin → **403** `nao_autorizado`) dentro do domínio
+(logo, exige senha definitiva). Usuários criados por lá nascem **comuns** (`is_admin = false`) e
+**provisórios** (trocam no 1º login); o corpo nunca eleva a admin. Só dois papéis ⇒ booleano, sem tabela de
+papéis. A conta inicial vira admin por `usuario:admin <email>` (ou `usuario:criar --admin`); a coluna nasce
+`false`, ninguém vira admin sozinho. `login`/`me` expõem `admin` (o front mostra o menu). **Não há cadastro
+público**: usuários nascem do seeder (dev), do console ou da rotina de admin.
+
+**Desativação.** `users.disabled_at` (nulo = ativa) desativa sem apagar — as FKs `user_id` não têm cascade,
+um delete falharia p/ quem tem dados. Conta desativada: o `login` recusa (422, igual a credencial errada) e o
+middleware `bloqueia_desativado` responde **401** em todo o grupo protegido (não basta checar no login: o
+cookie "remember" abriria outra sessão). O admin não pode desativar a própria conta. Em JSON: `ativo` (= sem
+`disabled_at`).
+
 ## Tabelas
 
 ### `cartao`
