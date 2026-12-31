@@ -47,10 +47,15 @@ services:
       # `local` desliga o TrustHosts, então o Host `api` do proxy é aceito.
       APP_ENV: local
       CARGO_HOME: /cargo
+      # Hot reload confiável sob bind mount (WSL/Podman): o nodemon (chokidar) usa polling.
+      CHOKIDAR_USEPOLLING: "true"
     volumes:
       - ./api:/app
       - financas-cargo:/cargo
-    command: ["cargo", "run"]
+    # Hot reload: nodemon reinicia o `cargo run` ao salvar em src/, migrations, Cargo.toml, .env
+    # (ver script `dev:server` em api/package.json). Rust recompila a cada mudança (alguns
+    # segundos). Migrations NÃO rodam sozinhas — use `laravel migrate` quando mudar o schema.
+    command: ["npm", "run", "dev:server"]
     expose:
       - "8000"
     restart: unless-stopped
