@@ -1,10 +1,12 @@
 # O que falta — login / multiusuário / esqueci-senha (Fase A)
 
-_Atualizado em 2026-12-28._
+_Atualizado em 2026-12-31._
 
 A **Fase A** (login/logout + multiusuário com dados por usuário + esqueci-senha via
 Resend) está **implementada, testada e validada no stack** — ver `docs/plano.md` (Fase A)
-e `docs/decisoes.md` (2026-12-28). Este arquivo lista só o que **ainda falta**, separado
+e `docs/decisoes.md` (2026-12-28, 2026-12-30). Já foi **commitada** e **subiu em QA, validada
+no navegador**. Falta só o **cutover de produção**, com os comandos prontos em
+**`docs/deploy-prd-ssh.md`**. Este arquivo lista o que **ainda falta**, separado
 entre o que é obrigatório pra ir ao ar e o que é opcional.
 
 Como foi validado: `cargo test` (30 suítes / 128 testes verdes), `eslint` limpo,
@@ -17,25 +19,26 @@ esqueci→redefinir→login.
 
 ## 1. Obrigatório para ir ao ar
 
-### 1.1 Commit (nada está commitado)
-Tudo está na branch `feat/auth-multiusuario`, **sem nada em staging**. Arquivos novos e
-modificados (incluindo o root `CLAUDE.md`). O `api/.env` está no `.gitignore` (conferido)
-— **não** commitar segredos. Ver a lista com `git status`.
+### 1.1 Commit — ✅ feito
+Commitado na branch `feat/auth-multiusuario` (Fase A + a rotina de admin/senha provisória).
+O `api/.env` está no `.gitignore` (conferido) — só o `.env.example` (placeholders) foi commitado.
 
-### 1.2 Migrar os dados reais (passo manual seu)
-O deploy e a migração estão detalhados em **`docs/deploy-runbook.md`**. Resumo:
-- **Dev (compose):** o `cargo run` **não** migra sozinho — rodar `laravel migrate --force`
-  dentro do container `finance-api`, depois `usuario:criar` e `dados:adotar`
-  (**antes do primeiro login**). Fazer `pg_dump` do `api_dev` antes.
-- **Produção (k3s):** o `migrate` roda sozinho (initContainer), mas **a conta não** —
-  rodar `usuario:criar` (e `dados:adotar` se os dados estiverem lá) dentro do pod.
+### 1.2 Cutover de produção (passo manual seu) — comandos prontos
+O passo a passo copia-e-cola para rodar no SSH está em **`docs/deploy-prd-ssh.md`** (primeira
+subida do stack novo + Resend). Resumo do que ele faz: criar o Secret (com as chaves de e-mail),
+subir o Postgres, `git tag`→build, `promote.sh finance-api/finance-front`, derrubar o legado e
+**criar o 1º usuário admin no pod** (`api usuario:criar … --admin`). Produção sobe **do zero**:
+sem migração de dados do SQLite — reimporta os extratos pelo app.
+> **Dev (compose):** o `cargo run` **não** migra sozinho — rodar `laravel migrate --force` no
+> container `finance-api`, depois `usuario:criar` (e `dados:adotar` se tiver dados órfãos) antes
+> do 1º login. Fazer `pg_dump` do `api_dev` antes. Detalhes em `docs/deploy-runbook.md`.
 
-### 1.3 Segredo no `svr01` (produção)
-No Secret `finance-secrets` do repo de infra `svr01`:
-`MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` (domínio verificado no Resend),
-`MAIL_FROM_NAME="Minhas Finanças"`, `FRONT_URL=https://financas.ritualcore.com.br`.
-Enquanto ficar no `MAIL_MAILER=log`, os links de redefinição — válidos — vão **pro log**,
-não pro e-mail.
+### 1.3 Segredo no `svr01` (produção) — coberto pelo runbook
+As chaves de e-mail entram no Secret `finance-secrets` do ns `production` no passo 2 do
+`docs/deploy-prd-ssh.md`: `MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` (domínio
+verificado no Resend), `MAIL_FROM_NAME="Minhas Finanças"`,
+`FRONT_URL=https://financas.ritualcore.com.br`. Enquanto ficar no `MAIL_MAILER=log`, os links de
+redefinição — válidos — vão **pro log**, não pro e-mail.
 
 ---
 
@@ -80,6 +83,7 @@ não pro e-mail.
 
 ## Referências
 - Plano e checkboxes: `docs/plano.md` (Fase A)
-- Runbook de deploy: `docs/deploy-runbook.md`
-- Decisões: `docs/decisoes.md` (2026-12-28)
+- **Cutover de produção (SSH):** `docs/deploy-prd-ssh.md`
+- Runbook de deploy (dev + visão geral): `docs/deploy-runbook.md`
+- Decisões: `docs/decisoes.md` (2026-12-28, 2026-12-30)
 - Modelo de dados / regras de posse: `docs/modelo-dados.md` (seção "Multiusuário")

@@ -27,14 +27,18 @@ de ser no host da VPS: agora é um app do cluster, gerenciado pelo mesmo `kubect
 
 ## Falta 👤
 
-Ordem e comandos exatos no runbook `svr01/docs/finance-deploy.md`.
+Ordem e comandos exatos no runbook `svr01/docs/finance-deploy.md`. **Para o cutover de produção
+já com login/esqueci-senha**, os comandos prontos pra rodar no SSH estão em
+`finance/docs/deploy-prd-ssh.md` (inclui as chaves de e-mail no Secret e a criação do 1º admin —
+coisas que o runbook do `svr01` ainda não tem).
 
-- [ ] **Merge dos manifests do `svr01` para `main`** — o `deploy-qa.yml` dá checkout em `main`;
-      sem isso o deploy de QA quebra.
-- [ ] **K3 — QA:** Secret `finance-secrets` no ns `qa` (kubeconfig **admin**; o `KUBECONFIG_QA`
-      não cria secrets) → subir o `finance-postgres` → tirar o legado do `qa` → disparar o deploy
-      (push na `develop`) → validar `https://qa.financas.ritualcore.com.br`.
-- [ ] **K4 — produção:** Secret no ns `production` → subir o `finance-postgres` → criar a tag
-      `vX.Y.Z` (push → build) → `promote.sh finance-api` → derrubar o legado de produção →
-      `promote.sh finance-front` → reimportar extratos → validar `https://financas.ritualcore.com.br`.
+- [x] **Merge dos manifests do `svr01` para `main`** — feito (o deploy de QA roda a partir de `main`).
+- [x] **K3 — QA:** Secret `finance-secrets` no ns `qa` → `finance-postgres` → tirar o legado →
+      deploy dos dois apps → **validado no navegador** em `https://qa.financas.ritualcore.com.br`,
+      com login/multiusuário/esqueci-senha.
+- [ ] **K4 — produção:** seguir `finance/docs/deploy-prd-ssh.md` — Secret no ns `production` (com
+      as chaves Resend/`FRONT_URL`) → `finance-postgres` → tag `vX.Y.Z` (push → build) →
+      `promote.sh finance-api` → derrubar o legado → `promote.sh finance-front` → **criar o 1º
+      admin no pod** (`api usuario:criar … --admin`) → validar `https://financas.ritualcore.com.br`.
+      Produção sobe do zero (reimporta os extratos pelo app; sem migração do SQLite).
 - [ ] **Limpeza:** remover `apps/finance/` (legado) do `svr01` após o corte confirmado.
