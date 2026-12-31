@@ -1,0 +1,8 @@
+# Igual ao api/.dockerignore (podman lê .containerignore; BuildKit lê .dockerignore).
+target
+node_modules
+.env*
+*.log
+.DS_Store
+.idea
+.fleet

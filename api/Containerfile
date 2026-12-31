@@ -1,0 +1,46 @@
+# Imagem de produção da API em Laravel Rust (API-only; o frontend é o Nuxt).
+# Multi-stage: compila em release e serve um binário enxuto. As migrations e o
+# seeder são compilados no binário (database/migrations/*.rs via
+# laravel::db::migrations!), então o runtime NÃO precisa da pasta database/.
+# Contexto de build: ./api (ver .github/workflows/build.yml e api/.dockerignore).
+FROM docker.io/library/rust:1.99-slim-bookworm AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      pkg-config libssl-dev ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY . .
+# --locked: usa exatamente o Cargo.lock versionado.
+RUN cargo build --release --locked --bin api
+
+# ---------- runtime ----------
+# bookworm-slim casa o glibc do builder (rust:1.99-slim-bookworm).
+FROM docker.io/library/debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+# Binário + dirs que o framework pode tocar em runtime (defensivo: o app é
+# API-only e loga em stderr, mas storage/ e public/ podem ser referenciados).
+COPY --from=builder /app/target/release/api /usr/local/bin/api
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/storage ./storage
+
+# Roda sem privilégio (uid 1000); storage/ precisa ser gravável pelo usuário.
+RUN useradd -u 1000 -U -m -s /usr/sbin/nologin app && chown -R 1000:1000 /app
+USER 1000
+
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    SERVER_HOST=0.0.0.0 \
+    SERVER_PORT=8000
+# APP_KEY e DATABASE_URL vêm do ambiente (Secrets do k8s), nunca da imagem.
+
+EXPOSE 8000
+# `api serve` sobe o servidor. O initContainer sobrescreve os args com `migrate`
+# (e `db:seed` em ambiente novo) mantendo o entrypoint — ver manifests no svr01.
+ENTRYPOINT ["api"]
+CMD ["serve"]

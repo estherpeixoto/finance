@@ -23,6 +23,8 @@ interface Pessoa {
 
 const route = useRoute()
 const parcelaId = Number(route.params.parcelaId)
+// Repassa o cookie de sessão no SSR (escopado por requisição; nada de global).
+const api = useRequestFetch()
 
 const resumo = ref<Resumo | null>(null)
 const itens = ref<DivisaoItem[]>([])
@@ -35,12 +37,12 @@ function mensagemErro(e: unknown, padrao: string): string {
 }
 
 async function carregar() {
-  const dados = await $fetch<{ resumo: Resumo, itens: DivisaoItem[] }>(`/api/parcelas/${parcelaId}/divisoes`)
+  const dados = await api<{ resumo: Resumo, itens: DivisaoItem[] }>(`/api/parcelas/${parcelaId}/divisoes`)
   resumo.value = dados.resumo
   itens.value = dados.itens
 }
 async function carregarPessoas() {
-  pessoas.value = await $fetch<Pessoa[]>('/api/pessoas')
+  pessoas.value = await api<Pessoa[]>('/api/pessoas')
 }
 await Promise.all([carregar(), carregarPessoas()])
 

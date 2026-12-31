@@ -1,5 +1,5 @@
 # Fora do contexto de build (evita copiar artefatos pesados e o node_modules do
-# host — o better-sqlite3 nativo precisa ser compilado dentro do container).
+# host — as deps são instaladas dentro do container).
 node_modules
 .pnpm-store
 node-compile-cache
@@ -9,6 +9,10 @@ node-compile-cache
 .cache
 .data
 dist
+
+# Backend Rust: build/imagem próprios (api/Containerfile). Fora da imagem do front
+# (evita api/target e, sobretudo, o segredo api/.env, que o padrão .env da raiz não pega).
+api
 
 .git
 .gitignore

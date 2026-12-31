@@ -22,6 +22,8 @@ interface Fatura {
 
 const { data: cartoes } = await useFetch<Cartao[]>('/api/cartoes', { default: () => [] })
 const { data: categorias } = await useFetch<Categoria[]>('/api/categorias', { default: () => [] })
+// Repassa o cookie de sessão no SSR (escopado por requisição; nada de global).
+const api = useRequestFetch()
 
 const { cartaoId, definir } = useCartaoSelecionado()
 // Garante que o cartão selecionado existe na lista; senão, cai no primeiro.
@@ -66,7 +68,7 @@ function nomeMes(mesRef: string): string {
 }
 
 async function carregarFaturas(id: number) {
-  faturas.value = await $fetch<Fatura[]>(`/api/cartoes/${id}/faturas`)
+  faturas.value = await api<Fatura[]>(`/api/cartoes/${id}/faturas`)
   const aberta = faturas.value.find(f => f.status === 'aberta')
   faturaId.value = (aberta ?? faturas.value[0])?.id ?? null
 }

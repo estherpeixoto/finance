@@ -1,113 +1,50 @@
-# Nuxt Minimal Starter
+# Minhas Finanças
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+App web/mobile (PWA) pessoal para gerenciar faturas de cartão de crédito. Uso
+individual, sem multiusuário.
 
-## Setup
+Duas peças:
 
-Make sure to install dependencies:
+- **Frontend** — Nuxt + Vue 3 (este repositório, na raiz). Só UI/PWA. O Nitro não
+  tem backend próprio: o middleware `server/middleware/api-proxy.ts` repassa todo
+  `/api/**` para a API (via `API_PROXY_TARGET`).
+- **Backend** — API em Laravel Rust em [`api/`](api/), sobre PostgreSQL. Toda a
+  lógica de domínio e os endpoints `/api/**` (JSON camelCase).
 
-```bash
-# npm
-npm install
+Escopo, modelo de dados, plano e decisões em [`docs/`](docs/).
 
-# pnpm
-pnpm install
+## Desenvolvimento (compose)
 
-# yarn
-yarn install
-
-# bun
-bun install
-```
-
-## Development Server
-
-Start the development server on `http://localhost:3000`:
+Sobe frontend + API + Postgres com hot reload:
 
 ```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
+podman-compose -f compose.dev.yaml up -d --build
+podman-compose -f compose.dev.yaml logs -f
+podman-compose -f compose.dev.yaml down
 ```
 
-## Production
+App em http://localhost:3000. O `/api` é repassado para a API em Rust
+(`api:8000`), que fala com o Postgres (`api_dev`). O primeiro `up` instala as
+dependências do front no volume (mais lento uma vez).
 
-Build the application for production:
+Comandos do front: `pnpm dev` / `pnpm build` / `pnpm preview` / `pnpm test`
+(Vitest, só front) / `pnpm lint`. Backend em `api/`: `cargo test`, `cargo run`
+(ver [`api/AGENTS.md`](api/AGENTS.md)).
 
-```bash
-# npm
-npm run build
+## Imagens (produção)
 
-# pnpm
-pnpm build
+Duas imagens no GHCR, buildadas pelo GitHub Actions
+([`.github/workflows/build.yml`](.github/workflows/build.yml)):
 
-# yarn
-yarn build
+- `ghcr.io/estherpeixoto/finance` — frontend (`Containerfile`).
+- `ghcr.io/estherpeixoto/finance-api` — API em Rust (`api/Containerfile`).
 
-# bun
-bun run build
-```
+O cluster k3s só puxa as imagens; os manifests e o deploy ficam no repositório de
+infra `svr01`. O Postgres roda **dentro do cluster** (app `finance-postgres`, com PVC e backup
+diário), uma instância por namespace (ver as fases K* em [`docs/plano.md`](docs/plano.md)).
 
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
-```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
-
-## Podman
-
-A imagem faz o build do Nuxt e, ao subir, aplica as migrations e o seed antes de
-iniciar o servidor. O banco SQLite persiste no volume `financas-data` (montado em
-`/app/.data`). Variáveis em `.env.example`.
-
-Com `podman-compose` (recomendado):
-
-```bash
-podman-compose up -d --build     # build + sobe em background
-podman-compose logs -f           # acompanhar a inicialização
-podman-compose down              # parar (o volume/banco permanece)
-```
-
-Ou direto com `podman`:
+Build local de uma imagem (ex.: frontend):
 
 ```bash
 podman build -t minhas-financas -f Containerfile .
-podman run -d --name minhas-financas -p 3000:3000 \
-  -v financas-data:/app/.data minhas-financas
 ```
-
-App em http://localhost:3000. Backup do banco = copiar o volume `financas-data`.
-
-### Desenvolvimento no container (hot reload)
-
-Monta o código do host em `/app` e roda `pnpm dev`; salvar um arquivo recarrega.
-O `node_modules` fica num volume do container (o `better-sqlite3` é compilado lá
-dentro, nunca o do host) e o banco aparece em `./.data` no host.
-
-```bash
-podman-compose -f compose.dev.yaml up --build   # 1º boot instala as deps
-```
-
-O primeiro `up` instala as dependências dentro do volume (mais lento uma vez);
-os próximos são rápidos.
-

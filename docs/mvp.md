@@ -44,6 +44,8 @@ O maior risco é o atrito de entrada. Lançar uma compra tem que levar 2–3 toq
   "fantasia" editável. Estrutura extensível para outros bancos.
 - **Importação do Itaú por planilha** (Fase 12): lê o xlsx que o Itaú envia (descompacta com
   `fflate`, parser próprio), com parcela em coluna própria e vencimento detectado do arquivo.
+- **Importação do Banco Inter por CSV**: parser do CSV do Inter (parcela na coluna "Tipo",
+  valor "R$ x,yy", data da compra); ignora a linha de pagamento da fatura anterior.
 - **Divisão de despesas** (Fase 10): dividir uma linha da fatura com pessoas (cadastro
   reutilizável), controlar quem deve e quem pagou. É um "a receber" — não altera a fatura
   nem o limite — e sobrevive à reimportação do CSV.
@@ -65,6 +67,16 @@ padrão (editável, porque varia). Status por vencimento (a vencer/vencida/paga)
 - **Fase 16:** divisão entre pessoas igual à do cartão, **salva e repetida de um mês para o
   outro** (reusa `pessoa`/`divisao`).
 
+## Relatório por pessoa (Fase 17)
+
+Na tela de Pessoas, tocar numa pessoa abre o relatório do que ela deve: os lançamentos em
+aberto (cartão + contas da casa), agrupados por mês, com o total que bate com o da lista. Dá
+para **exportar como imagem** (PNG gerado em canvas) e enviar para a pessoa pelo compartilhamento
+do celular. Só entram dados daquela pessoa (nada de outras, da sua parte ou de limites).
+
+A lista ainda tem a linha **"Você"**: quanto a própria Esther deve, líquido — tudo que está em
+aberto (faturas + contas) menos o que ela tem a receber das outras pessoas.
+
 ## Fora do MVP
 
 - Open Finance / integração com bancos
@@ -73,7 +85,7 @@ padrão (editável, porque varia). Status por vencimento (a vencer/vencida/paga)
 - Estornos e créditos na fatura
 - Orçamento por categoria e alertas
 - Gráficos por categoria
-- Multiusuário, compartilhamento, login
+- Compartilhamento entre contas (multiusuário **com dados separados** + login/esqueci-senha entraram depois — ver `docs/decisoes.md` 2026-12-28 e `plano.md` Fase A)
 - Conta corrente, investimentos, metas
 - Modo offline com sincronização
 

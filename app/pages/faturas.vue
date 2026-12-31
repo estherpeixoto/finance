@@ -43,6 +43,8 @@ interface FaturaDetalhe {
 }
 
 const { data: cartoes } = await useFetch<Cartao[]>('/api/cartoes', { default: () => [] })
+// Repassa o cookie de sessão no SSR (escopado por requisição; nada de global).
+const api = useRequestFetch()
 
 const { cartaoId, definir } = useCartaoSelecionado()
 // Garante que o cartão selecionado existe na lista; senão, cai no primeiro.
@@ -85,14 +87,14 @@ function dataCurta(iso: string): string {
 const ROTULO_STATUS: Record<Status, string> = { aberta: 'Aberta', fechada: 'Fechada', paga: 'Paga' }
 
 async function carregarFaturas(id: number) {
-  faturas.value = await $fetch<FaturaLista[]>(`/api/cartoes/${id}/faturas`)
+  faturas.value = await api<FaturaLista[]>(`/api/cartoes/${id}/faturas`)
   const aberta = faturas.value.find(f => f.status === 'aberta')
   faturaId.value = (aberta ?? faturas.value[0])?.id ?? null
 }
 
 async function carregarDetalhe(id: number) {
   editandoDatas.value = false
-  detalhe.value = await $fetch<FaturaDetalhe>(`/api/faturas/${id}`)
+  detalhe.value = await api<FaturaDetalhe>(`/api/faturas/${id}`)
 }
 
 watch(cartaoId, (id) => {

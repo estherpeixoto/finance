@@ -28,6 +28,8 @@ interface Detalhe {
 
 const route = useRoute()
 const parcelaId = Number(route.params.parcelaId)
+// Repassa o cookie de sessão no SSR (escopado por requisição; nada de global).
+const api = useRequestFetch()
 
 const dado = ref<Detalhe | null>(null)
 const erro = ref<string | null>(null)
@@ -38,7 +40,7 @@ function mensagemErro(e: unknown, padrao: string): string {
 }
 
 async function carregar() {
-  dado.value = await $fetch<Detalhe>(`/api/parcelas/${parcelaId}`)
+  dado.value = await api<Detalhe>(`/api/parcelas/${parcelaId}`)
 }
 await carregar()
 
